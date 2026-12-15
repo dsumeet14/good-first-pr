@@ -48,7 +48,7 @@ Attach your CV (or give your GitHub username) and ask:
 Claude asks only what your CV doesn't answer (goal, AI use, hours, OS, disk budget…), then runs discovery and vetting and hands you:
 
 - `Good_First_PRs_<You>.xlsx`: **How to Read · Ranked Issues · Repo Health · Skipped**
-- `claims/<owner>-<repo>-<issue>.md`: a draft claim comment, plan and pre-flight checklist per top issue. **You** post them.
+- `claims/<owner>-<repo>-<issue>.md`: a draft claim comment, plan and pre-flight checklist per top issue ([example](examples/claims/aws-aws-cdk-26832.md)). **You** post them.
 - `deadlines.ics`: GSoC / LFX deadlines, if you're aiming for a program.
 
 More prompts:

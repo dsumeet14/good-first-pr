@@ -20,7 +20,7 @@ Files in this skill:
 - `references/field_notes.md` + `field_notes.json`: dated observations of specific repos (closed to outsiders, bots, AI policies). These are priors to re-check, not facts.
 - `references/programs.md` + `programs.json`: GSoC / LFX / Outreachy windows and how to re-check them.
 - `references/claim_etiquette.md`: how to write a claim comment maintainers answer.
-- `scripts/scout.py`: `profile`, `discover`, `vet`, `rate` (stdlib only; uses `gh` auth when present).
+- `scripts/scout.py`: `profile`, `discover`, `vet`, `thread`, `rate` (stdlib only; uses `gh` auth when present).
 - `scripts/build_workbook.py` (needs `openpyxl`), `scripts/draft_claims.py`, `scripts/export_ics.py` (stdlib).
 
 Scripts live in this skill's `scripts/` folder. Run them with `python <skill_dir>/scripts/<name>.py --run <run_dir> ...`. Every command accepts `--today YYYY-MM-DD`.
@@ -62,12 +62,14 @@ For each issue it checks assignees, linked/cross-referenced PRs, claim comments,
 
 ### 4. Review the top ~30 by reading the threads (parallel agents)
 The script only pattern-matches; people still need to read the thread. Split the top ~30 ranked issues into 3 batches and give each to a **reviewer agent**. Each reviewer, for every issue:
-- reads the full issue and comments (`gh issue view <n> --repo <o/r> --comments`, or the API), plus any linked PRs;
+- reads the full issue and comments (`scout.py --run <run> thread <owner/repo>#<n> ...` prints several threads compactly, without bots), plus any linked PRs;
 - confirms or corrects: still open and unclaimed? any PR (including from forks)? did a maintainer accept the idea? is the fix plausible for this person in their hours?
 - reads the repo's CONTRIBUTING / AI policy when the AI-policy, claim-rule or CLA columns look uncertain;
-- writes `<run>/review_<agent>.json`: overrides for fit, landability, effort and labels, a one-line `summary`, a `plan_hint` and a `checked` note, or a `skip_reason`. The schema is in `references/vetting_rubric.md`.
+- writes `<run>/review_<agent>.json`: overrides for fit, landability, effort and labels, a one-line `summary`, a `plan_hint`, the public `approach` and `ask` for the claim comment, and a `checked` note, or a `skip_reason`. The schema is in `references/vetting_rubric.md`.
 
 Reviewers never comment, react or open anything.
+
+Expect to lose many: in the test run, reading the threads removed most of the first top 30. After building the workbook, read whatever moved up into the top 10 as well. `build_workbook.py` names any top-10 issue nobody has read yet; don't deliver until it names none.
 
 ### 5. Build the outputs
 ```bash
@@ -75,7 +77,7 @@ python scripts/build_workbook.py --run <run> --out <run>/Good_First_PRs_<Name>.x
 python scripts/draft_claims.py   --run <run> --top 10
 python scripts/export_ics.py     --programs <run>/programs.json --out <run>/deadlines.ics   # only if programs matter
 ```
-Then open each of the top 10 claim drafts. Rewrite the understanding/plan lines from the thread so they're specific, and keep them short and in plain words (`references/claim_etiquette.md`). Where the project wants text in the contributor's own words, the file has talking points only. Keep it that way.
+Then open each of the top 10 claim drafts. If a line is vague, fix `summary`, `approach` or `ask` in the review file and rebuild, so the workbook and the draft agree. Keep them short and in plain words (`references/claim_etiquette.md`). Where the project wants text in the contributor's own words, the file has talking points only. Keep it that way.
 
 ### 6. Deliver
 Send the workbook, the `claims/` folder and the `.ics` file if you made one. Follow with a 5-line summary:
