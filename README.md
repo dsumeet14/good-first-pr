@@ -198,8 +198,8 @@ good-first-pr/
 | Skill | What it does |
 |---|---|
 | [**job-hunt-agent**](https://github.com/dsumeet14/job-hunt-agent) | CV → verified, ranked list of 100+ jobs via parallel agents, delivered as an Excel workbook |
-| **job-apply-agent** | *Coming soon* |
-| **ms-admissions-agent** | *Coming soon* |
+| [**job-apply-agent**](https://github.com/dsumeet14/job-apply-agent) | A tailored resume for each job with nothing made up, assisted form filling and an application tracker |
+| [**ms-abroad-agent**](https://github.com/dsumeet14/ms-abroad-agent) | CV, scores and budget → ranked MS shortlist with deadlines, requirements and costs |
 
 ## Contributing
 
