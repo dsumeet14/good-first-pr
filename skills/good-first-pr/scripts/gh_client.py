@@ -92,12 +92,12 @@ class GitHub:
     def _ckey(self, *parts):
         return hashlib.sha1("\x1f".join(parts).encode("utf-8")).hexdigest()
 
-    def _cache_get(self, key):
+    def _cache_get(self, key, max_age=None):
         if not self.cache_dir:
             return None
         p = os.path.join(self.cache_dir, key[:2], key + ".json")
         try:
-            if time.time() - os.path.getmtime(p) > self.max_age:
+            if time.time() - os.path.getmtime(p) > (self.max_age if max_age is None else min(max_age, self.max_age)):
                 return None
             with open(p, encoding="utf-8") as f:
                 self.calls["cache_hits"] += 1
@@ -269,14 +269,14 @@ class GitHub:
                 break
         return out
 
-    def graphql(self, query, variables=None, use_cache=True):
-        """Returns `data` or None when unauthenticated (GraphQL needs a token)."""
+    def graphql(self, query, variables=None, use_cache=True, max_age_hours=None):
+        """Returns `data` or None when unauthenticated (GraphQL needs a token). `max_age_hours` shortens the cache for data that goes stale fast."""
         if not self.token:
             return None
         variables = variables or {}
         key = self._ckey("GQL", query, json.dumps(variables, sort_keys=True))
         if use_cache:
-            hit = self._cache_get(key)
+            hit = self._cache_get(key, None if max_age_hours is None else max_age_hours * 3600)
             if hit is not None:
                 return drop_null_nodes(hit.get("data"))
         for attempt in range(4):

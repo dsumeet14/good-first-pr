@@ -51,7 +51,7 @@ If you can launch sub-agents, start **4 discovery agents in parallel**. Each one
 All agents share one GitHub search budget. `scout.py` spaces search calls across processes, so don't run more than 4 at once. An agent may add hand-found issues as `<run>/discover_manual_<agent>.json` in the same format (`{"candidates":[{"repo","number","title","url","found_via":[...]}]}`).
 
 ### 3. Vet (one process)
-`scout.py --run <run> vet` merges all `discover_*.json` files and drops archived, inactive and below-star-floor repos. It keeps the top 100 repos and 4 issues per repo by first-pass fit (`--max-repos`, `--per-repo`), then for each repo measures:
+`scout.py --run <run> vet` merges all `discover_*.json` files and drops archived, inactive and below-star-floor repos. It keeps the top 150 repos and 6 issues per repo by first-pass fit (`--max-repos`, `--per-repo`), then for each repo measures:
 - the outside-contributor merge rate and median first maintainer reply (90 days). Unanswered items count as still waiting, and auto-generated triage comments don't count as a reply;
 - whether automation closes PRs that break a rule (for example "you must be assigned first");
 - the share of new issues that get a PR from someone else within 24h, and PRs opened by coding agents;

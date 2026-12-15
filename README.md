@@ -4,6 +4,8 @@
 
 ![Claude Skill](https://img.shields.io/badge/Claude-Skill-D97757) ![Works with Codex](https://img.shields.io/badge/Codex-compatible-412991) ![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB) ![Stdlib only](https://img.shields.io/badge/deps-stdlib%20%2B%20openpyxl-lightgrey) ![License: MIT](https://img.shields.io/badge/License-MIT-green)
 
+**[Website](https://dsumeet14.github.io/good-first-pr/)** · [Install](#install) · [Example workbook](examples/Example_Good_First_PRs.xlsx) · [FAQ](#faq)
+
 ![The Ranked Issues tab from a real run](docs/hero.png)
 <sub>The <b>Ranked Issues</b> tab from a real run on 15 Dec 2026, for a fictional TypeScript + Python backend developer on Windows.</sub>
 
@@ -131,7 +133,7 @@ python export_ics.py     --programs ../references/programs.json --out ../../../m
 ```
 good-first-pr/
 ├── .claude-plugin/               # Claude Code plugin + marketplace manifests
-├── skills/good-first-pr/       # ← the skill
+├── skills/good-first-pr/         # ← the skill
 │   ├── SKILL.md                  # workflow, scoring, guardrails
 │   ├── references/
 │   │   ├── intake_questions.md   # what to ask first (+ defaults)
@@ -149,7 +151,8 @@ good-first-pr/
 │       ├── export_ics.py         # deadlines.ics (stdlib)
 │       └── common.py             # labels, deadline vocabulary, score
 ├── examples/                     # fictional profile + workbook + claim drafts from the test run
-├── docs/hero.png
+├── tests/                        # offline tests for the text rules (python -m unittest discover -s tests)
+├── docs/                         # the GitHub Pages site, hero and social preview images
 ├── package.sh                    # builds good-first-pr.skill
 └── LICENSE
 ```
@@ -168,7 +171,7 @@ good-first-pr/
 - Scores are estimates from 90-day samples. Small repos give small samples, and those show as `n/a`.
 - AI policies published only on an external docs site can be missed by the script. Reviewer agents check the top results, and dated field notes fill known gaps.
 - GitHub's search API is slow under its secondary rate limit: expect a full run to take 15–30 minutes, mostly waiting.
-- Private org members can show up as outside contributors, which slightly overstates merge rates for some repos.
+- Staff with private org membership look like outside contributors on GitHub. The busiest ones are filtered out, but merge rates for company-run repos can still read a little high.
 - Program dates (GSoC, LFX, Outreachy) change. They're re-checked during a run, and the bundled copy is dated.
 - On claude.ai, the code sandbox needs network access to `api.github.com` (and npm/PyPI for dependency lookup).
 

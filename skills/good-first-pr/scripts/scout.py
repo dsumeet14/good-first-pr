@@ -5,6 +5,7 @@ Subcommands (all write into a run directory, default ./good-first-pr-run):
   profile   --user LOGIN                 languages, dependencies and past merged PRs from public GitHub data
   discover  --source SOURCE              labels | repos | deps | welcome | programs | targets
   vet                                    repo health + issue checks + scores -> repos.json, vetted.json
+  thread    owner/repo#1 [...]            print whole issue threads compactly, for reviewers
   rate                                   show the remaining GitHub API budget
 
 The run directory must contain profile.json (see references/brief_template.md for the schema).
@@ -165,9 +166,10 @@ WIN_RX = re.compile(r"(?i)(windows (is )?(not|isn'?t) (officially )?supported|no
                     r"unix[- ]like (system|os|environment)|only (supported|works|runs) on (linux|mac))")
 
 CLAIM_RX = re.compile(r"(?im)(^\s*/(assign|take|claim)\b|\b(can|could|may) i (please )?(work on|take|pick up|tackle|try|grab|handle|fix|attempt|be assigned|have)\b|"
-                      r"\bi('d| would) (like|love|be happy|be glad|want) to (work on|take|tackle|pick up|fix|handle|contribute|attempt|try|help)\b|"
+                      r"\bi('d| would) (like|love|be happy|be glad|want) to (work on|take|tackle|pick|fix|handle|contribute|attempt|try|help|investigate|implement|claim)\b|"
+                      r"\bi('m| am) interested in (working|investigating|contributing|taking|picking|fixing|implementing|tackling)\b|\bfix (is )?(prepared|ready)\b|\b(the|my) fix branch\b|\bopened \W*(pr|pull request) \W*#\d|"
                       r"\bi('ll| will| can) (take|work on|pick up|fix|handle|tackle|attempt) (this|it|that)\b|\bassign (this |it )?(issue )?(to )?me\b|"
-                      r"\bplease assign\b|\bi('m| am) (currently |now |already )?(working on|looking into|taking|on) (this|it|a fix|a pr)\b|"
+                      r"\bplease assign\b|\bi('m| am) (currently |now |already )?(working on|looking into|taking|on) (this|it|a fix|a pr)\b|\bi('ll| will) start (working|work) on\b|"
                       r"\bworking on (a )?(fix|pr|patch)\b|\bi('ve| have) (opened|submitted|raised|created|sent|made) (a |the )?(pr|pull request)\b|"
                       r"\bwould (a|an|this|such a|my) .{0,60}\bbe (welcome|accepted|ok|okay|useful)\b|\bclaiming (this|it|via|for)\b|"
                       r"\bi('ve| have) (already )?(a|the) (\w+ )?(fix|patch|branch|implementation|prototype|solution)\b|\bi('ve| have) (already )?(prepared|got|written|implemented|pushed|built|put together) (a |the |my |some )?.{0,25}(changes?|fix|patch|branch|implementation|prototype)\b|"
@@ -185,7 +187,7 @@ HANDOFF_RX = re.compile(r"(?i)(\bassign(ed|ing)\b|\b(any|an) (update|progress|ne
 CONFIRM_RX = re.compile(r"(?i)(\b(can|i|we) (also )?(confirm|reproduce)\w*|\breproduced\b|\bgood (catch|idea|point|find)\b|\b(is|looks like|definitely) (indeed )?(a |an )?(valid |real )?bug\b|"
                         r"\bmakes sense\b|\bsounds good\b|\bwe should (fix|add|support|handle|change)\b|\b(you'?re|you are) right\b|\bwould be (a )?(great|nice|good|useful) (to have|addition|improvement)?)")
 SOFT_NO_RX = re.compile(r"(?i)(\bnot (currently |really )?on (our|the) (immediate |current )?roadmap\b|\b(nice[- ]to[- ]have|low[- ]priority|p[45])\b|\bnot (needed|a priority|planned) (right )?(now|at the moment|yet)\b|"
-                        r"\bdefer(red|ring)?\b|\b(wait|hold off|postpone)\b.{0,30}\b(until|for|on)\b|\bcurrently focused on\b|\bno (immediate |current )?plans? to\b)")
+                        r"\bdefer(red|ring)?\b|\bbacklog(ged|ging)\b|\b(wait|hold off|postpone)\b.{0,30}\b(until|for|on)\b|\bcurrently focused on\b|\bno (immediate |current )?plans? to\b)")
 EXT_LANG = {"rs": "Rust", "hs": "Haskell", "go": "Go", "java": "Java", "kt": "Kotlin", "swift": "Swift", "cpp": "C++", "cc": "C++", "cs": "C#", "rb": "Ruby",
             "php": "PHP", "scala": "Scala", "ex": "Elixir", "zig": "Zig", "dart": "Dart", "ts": "TypeScript", "tsx": "TypeScript", "mts": "TypeScript",
             "js": "JavaScript", "jsx": "JavaScript", "mjs": "JavaScript", "py": "Python", "nix": "Nix", "vue": "Vue", "svelte": "Svelte", "css": "CSS", "scss": "CSS"}
@@ -203,7 +205,7 @@ BLOCK_RX = re.compile(r"(?i)(\bwon'?t fix\b|\bnot planned\b|\bworking as intende
                       r"\bout of scope\b|\bneeds? (more )?(discussion|design|decision|rfc|proposal)\b|\bblocked (on|by)\b|\bon hold\b|"
                       r"\bplease (don'?t|do not) (open|submit|work)\b|\bwe('ll| will) (handle|fix|take care of) (this|it) (internally|ourselves)\b|"
                       r"\b(i'?m|i am|we'?re|we are) (already )?(working on|fixing) (this|it)\b)")
-HARD_BLOCK_RX = re.compile(r"(?i)(won'?t fix|not planned|by design|working as intended|not a bug|(this|it|that|which|issue|request)( is|'s| would be| seems| feels) (a bit |currently |probably )?out of scope|"
+HARD_BLOCK_RX = re.compile(r"(?i)(\bwork (on this )?(has|is) (already )?(started|underway|in progress)\b|\bwe('re| are) (already |currently |actively )working on (this|it|a)\b|won'?t fix|not planned|by design|working as intended|not a bug|(this|it|that|which|issue|request)( is|'s| would be| seems| feels) (a bit |currently |probably )?out of scope|"
                            r"(don'?t|do not) (open|submit|work)|internally|ourselves|not (going|planning) to|(working on|fixing) (this|it))")
 OFFER_RX = re.compile(r"(?i)(\[x\][^\n]{0,100}(willing|happy|able|like|want|interested|submit|contribut|\bpr\b|pull request|fix)|"
                       r"\b(i('m| am)?|i'?d|i would|i'?ll|i will|happy|willing|glad|able)\b[^.\n]{0,40}\b(submit|open|send|make|create|contribute|raise|put up|work on)\b"
@@ -214,7 +216,9 @@ SOFT_BLOCK_LABEL = re.compile(r"(?i)(pending.?approval|needs?.?(design|discussio
 INFO_LABEL = re.compile(r"(?i)(needs?.?(info|repro|reproduction|more.?info|feedback|author)|can'?t.?reproduce|cannot.?reproduce|unable.?to.?reproduce|incomplete)")
 TRIAGE_LABEL = re.compile(r"(?i)(needs?.?triage|\btriage\b|unconfirmed|untriaged|to.?verify|needs.?confirmation|status: ?new|pending.?triage)")
 WELCOME_LABEL = re.compile(r"(?i)(good.?first|first.?timers?|beginner|help.?wanted|contributions?.?welcome|pr.?welcome|prs.?welcome|accepting.?prs?|up.?for.?grabs|"
-                           r"community|low.?hanging|easy|starter|hacktoberfest)")
+                           r"community|low.?hanging|easy|starter|hacktoberfest|^ready.?for.?(pr|contribut|work|dev))")
+# "PRs must be raised through <tool>": a step people only discover after their PR is refused
+PR_PROCESS_RX = re.compile(r"(?i)\b(pull requests?|prs?)\b[^.\n]{0,60}\bmust be (raised|opened|submitted|created|made)\b[^.\n]{0,12}\b(through|via|using|with)\b")
 GFI_LABEL = re.compile(r"(?i)(good.?first|first.?timers?|beginner|starter|easy)")
 LIST_LABEL = re.compile(r"(?i)(good.?first|first.?timers?|beginner|help.?wanted|contributions?.?welcome|prs?.?welcome|accepting.?prs?|up.?for.?grabs|"
                         r"low.?hanging|^easy$|difficulty.?easy|good.?second)")
@@ -252,7 +256,7 @@ GATE_RX = re.compile(r"(?i)(accepts? pull requests only for|only (accepts?|revie
                      r"isn'?t authori[sz]ed|not authori[sz]ed yet|must (reference|link|be linked to) an? (approved|accepted|triaged|existing) issue|"
                      r"pull requests (from|by) (first-time|new|outside|external) contributors (are|will be) (closed|auto))")
 STALE_RX = re.compile(r"(?i)(\bstale\b|(no|any|lack of|without) (recent )?activity|inactiv)")
-NOT_CODE_RX = re.compile(r"(?i)(^\W*(video|blog|blogs|article|articles|podcast|poll|survey|roadmap|announcement|hackathon|show and tell|office hours)\b|"
+NOT_CODE_RX = re.compile(r"(?i)(^\W*(solved|tracker|usage|video|blog|blogs|article|articles|podcast|poll|survey|roadmap|announcement|hackathon|show and tell|office hours)\b|"
                          r"\blooking for (blogs?|articles?|maintainers|contributors|translators|sponsors)\b|\bwho('s| is) using\b|\bshare your\b|"
                          r"\badd your (company|organi[sz]ation|project|team)\b|\b(request for|looking for|seeking) feedback\b|\busing \S+ in production\?|"
                          r"\bintroduce yourself\b|\bagents,? unite\b|\b(umbrella|tracking|meta) issue\b|\[(meta|tracking|umbrella)\]|\bgood first issues?\b)")
@@ -573,11 +577,11 @@ def cmd_discover(a):
         qs = []
         for lang in langs[:3]:
             qs += [("%s stars:>=%d good-first-issues:>=3" % (qlang(lang), floor), "stars"),
-                   ("%s stars:%d..8000 good-first-issues:>=2" % (qlang(lang), floor), "updated"),
-                   ("%s stars:>=%d help-wanted-issues:>=3" % (qlang(lang), floor), "updated")]
+                   ("%s stars:%d..15000 good-first-issues:>=2" % (qlang(lang), floor), "stars"),
+                   ("%s stars:>=%d help-wanted-issues:>=3" % (qlang(lang), floor), "help-wanted-issues")]
         # the user's frameworks as GitHub topics: far better fit than language alone
         topics = [re.sub(r"[^a-z0-9-]", "", k.lower().replace(" ", "-")) for k in profile.get("topics") or profile["keywords"][:8]]
-        qs = [("topic:%s stars:>=%d good-first-issues:>=1" % (t, floor), "updated") for t in dict.fromkeys(topics) if t] + qs
+        qs = [("topic:%s stars:>=%d" % (t, floor), "stars") for t in dict.fromkeys(topics) if t] + qs
         mine = {k.lower() for k in profile["languages"]}
         batches = []
         for q, sort in qs:
@@ -975,6 +979,8 @@ def repo_health(gh, full, profile, field_notes):
     h["cla_evidence"] = ("CLA bot on PRs: " + ", ".join(cla_bot)) if cla_bot else ("Workflow: " + ", ".join(cla_wf)) if cla_wf else ""
     m = CLAIM_RULE_RX.search(contrib_txt)
     h["claim_rule"] = sentence_around(contrib_txt, m) if m else ""
+    m = PR_PROCESS_RX.search(contrib_txt)
+    h["pr_rule"] = sentence_around(contrib_txt, m) if m else ""
     h["pr_template"] = files.get("pr_template", ("", ""))[0]
     h["pr_template_checkboxes"] = len(re.findall(r"- \[ \]", files.get("pr_template", ("", ""))[1]))
     h["contributing"] = files.get("contributing", ("", ""))[0]
@@ -984,9 +990,9 @@ def repo_health(gh, full, profile, field_notes):
     if services:
         tools.append("needs " + " + ".join(services[:3]))
         level = "Medium" if level == "Low" else level
-    by = {k: v for k, v in (gh.get("/repos/%s/languages" % full) or {}).items() if k not in ("HTML", "CSS", "SCSS", "MDX", "Jupyter Notebook")}
+    code = {k: v for k, v in (gh.get("/repos/%s/languages" % full) or {}).items() if k not in ("HTML", "CSS", "SCSS", "MDX", "Jupyter Notebook")}
     mine = {k.lower() for k in profile["languages"]}
-    h["known_code_pct"] = round(100.0 * sum(v for k, v in by.items() if k.lower() in mine) / sum(by.values())) if by else None
+    h["known_code_pct"] = round(100.0 * sum(v for k, v in code.items() if k.lower() in mine) / sum(code.values())) if code else None
     h.update({"toolchain": tools, "disk_estimate_gb": disk, "setup_cost": level, "monorepo": mono})
     wm = WIN_RX.search(all_txt)
     win = sentence_around(all_txt, wm) if wm else ""
@@ -1083,17 +1089,23 @@ def fetch_issues_graphql(gh, full, numbers):
         chunk = numbers[i:i + 8]
         body = "\n".join("i%d: issue(number: %d) { %s }" % (n, n, ISSUE_FIELDS) for n in chunk)
         q = "query($o:String!, $n:String!) { repository(owner:$o, name:$n) { %s } }" % body
-        d = gh.graphql(q, {"o": owner, "n": name})
+        d = gh.graphql(q, {"o": owner, "n": name}, max_age_hours=1)
         repo = (d or {}).get("repository") or {}
         for n in chunk:
             if repo.get("i%d" % n):
                 out[n] = repo["i%d" % n]
+    for n in numbers:  # GitHub sometimes times out on a batch: retry the missing ones one by one, then over REST
+        if n not in out:
+            d = gh.graphql("query($o:String!, $n:String!) { repository(owner:$o, name:$n) { issue(number: %d) { %s } } }" % (n, ISSUE_FIELDS), {"o": owner, "n": name}, max_age_hours=1)
+            node = ((d or {}).get("repository") or {}).get("issue") or fetch_issue_rest(gh, full, n)
+            if node:
+                out[n] = node
     return out
 
 
 def fetch_issue_rest(gh, full, n):
     it = gh.get("/repos/%s/issues/%d" % (full, n))
-    if not it:
+    if not it or it.get("pull_request"):
         return None
     comments = gh.get("/repos/%s/issues/%d/comments" % (full, n), {"per_page": 100}) or []
     timeline = gh.get("/repos/%s/issues/%d/timeline" % (full, n), {"per_page": 100}) or []
@@ -1247,7 +1259,7 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
             continue
         b = strip_template_noise(x.get("body") or "")
         offers = (x.get("author") or {}).get("login") != reporter and x.get("authorAssociation") not in INSIDER and OFFER_RX.search(b[:1500])
-        if CLAIM_RX.search(b[:600]) or offers:
+        if CLAIM_RX.search(b[:600].replace("\u2019", "'")) or offers:
             claims.append({"by": (x.get("author") or {}).get("login"), "days_ago": round(days_ago(x["createdAt"]) or 0),
                            "insider": x.get("authorAssociation") in INSIDER})
     # "feel free to take it" right after someone spoke, or addressed to them, hands them the issue
@@ -1348,7 +1360,7 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
         lang_pts = max(lang_pts, 30)
     text = " ".join([h.get("description") or "", " ".join(h.get("topics") or []), title, body[:4000], lab_txt]).lower()
     hits = kw_hits(profile, text)
-    kw_pts = min(14 if foreign else 35, 7 * len(hits))
+    kw_pts = kw_points(profile, hits, 12 if foreign else 35) if hits else -8
     dep = full.lower() in dep_repos
     past = full.lower() in {r.lower() for r in profile.get("past_contrib_repos", [])}
     fit = min(97, 10 + lang_pts + kw_pts + (18 if dep else 0) + (8 if past else 0))
@@ -1456,6 +1468,9 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
     if needs:
         land -= 12
         neg.append("You may need %s to reproduce or test it" % needs[0])
+    if h.get("pr_rule"):
+        land -= 4
+        neg.append("The repo has its own PR process: see Repo Health")
     if h.get("bot_risk"):
         land -= 10
         labels_out.append("Bot risk")
@@ -1622,12 +1637,18 @@ def nearest_deadline(programs, prog_names):
     return best
 
 
+def kw_points(profile, hits, cap=35):
+    """The first ten keywords are the user's frameworks; later ones are usually generic ('cli', 'queue')."""
+    core = {k.lower() for k in profile["keywords"][:10]}
+    return min(cap, sum(10 if h.lower() in core else 4 for h in hits))
+
+
 def prelim(c, info, profile, dep_repos):
     langs = {k.lower(): str(v).lower() for k, v in profile["languages"].items()}
     lvl = langs.get((info.get("language") or "").lower())
     s = {"strong": 40, "working": 28, "intermediate": 28, "medium": 28, "basic": 15}.get(lvl, 0)
-    s += 7 * len(kw_hits(profile, " ".join([info.get("description") or "", " ".join(info.get("topics") or []), c.get("title") or "",
-                                            " ".join(c.get("labels_gh") or [])]).lower()))
+    s += kw_points(profile, kw_hits(profile, " ".join([info.get("description") or "", " ".join(info.get("topics") or []), c.get("title") or "",
+                                            " ".join(c.get("labels_gh") or [])]).lower()), 40)
     s += 15 if info["full_name"].lower() in dep_repos else 0
     s += min(15, 3 * math.log10(max(10, info.get("stargazers_count") or 10)))
     s += 6 if any(GFI_LABEL.search(l) for l in c.get("labels_gh") or []) else 0
@@ -1659,6 +1680,20 @@ def cmd_vet(a):
                 cands[k]["found_via"] = sorted(set(cands[k]["found_via"]) | set(c["found_via"]))
             else:
                 cands[k] = c
+    approved, rejected = set(), {}
+    for f in sorted(glob.glob(os.path.join(a.run, "review_*.json"))):
+        for o in jload(f, []) or []:
+            if isinstance(o, dict) and o.get("key") and "#" in o["key"]:
+                k = o["key"].lower()
+                if o.get("skip_reason"):
+                    rejected[k] = o["skip_reason"]
+                    approved.discard(k)
+                else:
+                    approved.add(k)
+                    rejected.pop(k, None)
+                    if k not in cands:  # picked by hand, or no longer returned by discovery
+                        cands[k] = {"repo": o["key"].split("#")[0], "number": int(o["key"].split("#")[1]), "title": o.get("title", ""),
+                                    "url": "https://github.com/%s/issues/%s" % tuple(o["key"].split("#")), "found_via": ["reviewer pick"]}
     if not cands:
         sys.exit("No discover_*.json candidates in %s — run `scout.py discover` first." % a.run)
     deps_cache = jload(os.path.join(a.run, "deps_resolved.json"), {}) or {}
@@ -1696,7 +1731,22 @@ def cmd_vet(a):
             continue
         c["_pre"] = prelim(c, info, profile, dep_repos)
         by_repo.setdefault(info["full_name"], []).append(c)
-    # 2. keep the most promising repos/issues within the API budget
+    # 2. keep the most promising repos/issues within the API budget; issues a reviewer approved always stay in
+    for repo in list(by_repo):
+        keep = []
+        for c in by_repo[repo]:
+            k = "%s#%s" % (repo, c["number"])
+            if k.lower() in rejected:
+                skipped.append({"key": k, "repo": repo, "title": c.get("title"), "url": c.get("url"), "reason": rejected[k.lower()],
+                                "detail": "", "found_via": c.get("found_via"), "stage": "reviewed"})
+                continue
+            if k.lower() in approved:
+                c["_pre"] += 1000
+            keep.append(c)
+        if keep:
+            by_repo[repo] = keep
+        else:
+            del by_repo[repo]
     ranked_repos = sorted(by_repo.items(), key=lambda kv: -max(x["_pre"] for x in kv[1]))
     if not gh.authed:
         a.max_repos = min(a.max_repos, 4)
@@ -1749,6 +1799,9 @@ def cmd_vet(a):
             results += out
             if i % 5 == 0:
                 log("  %d/%d repos done | calls %s" % (i, len(work), gh.calls))
+    failed = [k for k, h in health.items() if h.get("error")]
+    if failed:
+        log("%s%d of %d repos could not be vetted: %s" % ("WARNING: " if len(failed) > 0.1 * len(work) else "", len(failed), len(work), ", ".join(failed[:8])))
     ranked = sorted([r for r in results if not r.get("skip_reason")], key=lambda r: -r["score"])
     for r in results:
         if r.get("skip_reason"):
@@ -1764,6 +1817,33 @@ def cmd_vet(a):
     for r in ranked[:12]:
         print("  %5.1f  fit %2d  land %2d  %s  %-45s %s" % (r["score"], r["fit_pct"], r["landability_pct"], r["effort"],
                                                           r["key"][:45], " | ".join(r["labels"])))
+
+
+def cmd_thread(a):
+    """Compact view of whole issue threads, for reviewers: everything people wrote, bots left out."""
+    gh = client(a)
+    for key in a.keys:
+        full, n = key.split("#")
+        x = (fetch_issues_graphql(gh, full, [int(n)]) if gh.authed else {int(n): fetch_issue_rest(gh, full, int(n))}).get(int(n))
+        if not x:
+            print("===== %s: not readable" % key)
+            continue
+
+        def short(t, w):
+            t = re.sub(r"\s+", " ", re.sub(r"<!--.*?-->", " ", t or "", flags=re.S)).strip()
+            return t if len(t) <= w else t[:w] + "…"
+        print("\n===== %s [%s] %s\n%s | by @%s (%s) %s | labels: %s | assigned: %s" % (
+            key, x["state"], x["title"], x["url"], (x["author"] or {}).get("login"), x["authorAssociation"], x["createdAt"][:10],
+            ", ".join(l["name"] for l in x["labels"]["nodes"]) or "-", ", ".join(u["login"] for u in x["assignees"]["nodes"]) or "-"))
+        print("BODY: " + short(x["body"], a.width * 2))
+        for c in x["comments"]["nodes"]:
+            if not is_bot(c.get("author")):
+                print("- %s @%s (%s): %s" % (c["createdAt"][:10], (c["author"] or {}).get("login"), c["authorAssociation"], short(c["body"], a.width)))
+        seen = set()
+        for pr in (x.get("closedByPullRequestsReferences") or {}).get("nodes", []) + [t.get("source") or {} for t in x["timelineItems"]["nodes"]]:
+            if pr.get("number") and pr.get("state") and pr["number"] not in seen:
+                seen.add(pr["number"])
+                print("- PR %s#%s %s by @%s" % ((pr.get("repository") or {}).get("nameWithOwner", full), pr["number"], pr["state"], (pr.get("author") or {}).get("login")))
 
 
 def cmd_rate(a):
@@ -1784,16 +1864,19 @@ def main():
     p.add_argument("--source", required=True, choices=["labels", "repos", "deps", "welcome", "programs", "targets"])
     p.add_argument("--pages", type=int, default=2)
     p.add_argument("--per-query", type=int, default=20)
-    p.add_argument("--max-repos", type=int, default=120)
+    p.add_argument("--max-repos", type=int, default=150)
     p = sub.add_parser("vet")
-    p.add_argument("--max-repos", type=int, default=100)
-    p.add_argument("--per-repo", type=int, default=4)
+    p.add_argument("--max-repos", type=int, default=150)
+    p.add_argument("--per-repo", type=int, default=6)
     p.add_argument("--workers", type=int, default=4)
+    p = sub.add_parser("thread")
+    p.add_argument("keys", nargs="+", metavar="owner/repo#123")
+    p.add_argument("--width", type=int, default=600, help="characters kept per comment")
     sub.add_parser("rate")
     a = ap.parse_args()
     set_today(a.today)
     os.makedirs(a.run, exist_ok=True)
-    {"profile": cmd_profile, "discover": cmd_discover, "vet": cmd_vet, "rate": cmd_rate}[a.cmd](a)
+    {"profile": cmd_profile, "discover": cmd_discover, "vet": cmd_vet, "thread": cmd_thread, "rate": cmd_rate}[a.cmd](a)
 
 
 if __name__ == "__main__":

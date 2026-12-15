@@ -46,7 +46,7 @@ def apply_reviews(run, ranked, skipped, repos, profile):
             if o.get("repo") and not o.get("key"):
                 h = repos.get(o["repo"]) or next((v for k, v in repos.items() if k.lower() == o["repo"].lower()), None)
                 if h:
-                    for k in ("ai_policy", "ai_evidence", "accepts_outside", "accepts_evidence", "claim_rule", "windows_note", "cla", "notes"):
+                    for k in ("ai_policy", "ai_evidence", "accepts_outside", "accepts_evidence", "claim_rule", "pr_rule", "windows_note", "cla", "notes"):
                         if o.get(k) is not None:
                             h[k] = o[k]
                     h["reviewed"] = True
@@ -96,6 +96,12 @@ def apply_reviews(run, ranked, skipped, repos, profile):
                         "detail": r.get("risks", ""), "found_via": r.get("found_via"), "stage": "reviewed",
                         "fit_pct": r.get("fit_pct"), "landability_pct": r.get("landability_pct")})
     ranked = sorted([r for r in ranked if not r.get("skip_reason")], key=lambda r: -r["score"])
+    seen = {}
+    for r in ranked:  # variety: a list with five issues from one repo is one bad review away from empty
+        seen[r["repo"]] = seen.get(r["repo"], 0) + 1
+        if seen[r["repo"]] > 2:
+            r["score"] = round(r["score"] - 6 * (seen[r["repo"]] - 2), 1)
+    ranked.sort(key=lambda r: -r["score"])
     return ranked, skipped, n
 
 
@@ -288,7 +294,7 @@ def main():
                    reply_time(h), ("%d%%" % h["answered_7d_pct"]) if h.get("answered_7d_pct") is not None else "n/a",
                    ("%d%%" % h["fresh_issue_pr24_pct"]) if h.get("fresh_issue_pr24_pct") is not None else "n/a",
                    h.get("agent_bot_prs"), "Yes" if h.get("bot_risk") else "No", "Yes" if h.get("hot") else "No", h.get("ai_policy"),
-                   h.get("ai_evidence"), h.get("cla"), h.get("claim_rule"),
+                   h.get("ai_evidence"), h.get("cla"), "\n".join(x for x in (h.get("claim_rule"), h.get("pr_rule") and "PR process: " + h["pr_rule"]) if x),
                    ("%s (%d)" % (h["pr_template"], h.get("pr_template_checkboxes", 0))) if h.get("pr_template") else "none",
                    h.get("default_branch"), ", ".join(h.get("workflows", []))[:200], ", ".join(h.get("toolchain", [])), h.get("disk_estimate_gb"),
                    h.get("setup_cost"), h.get("windows_note"), fn, h.get("checked_at"), h.get("url")])
@@ -346,7 +352,7 @@ def main():
                           "you post it yourself (nothing was posted for you)." % a.top),
         ("Repo Health", "One row per repository: does it merge outside PRs, how fast maintainers reply, bots, AI policy, CLA/DCO, setup cost."),
         ("Skipped", "Every candidate that was dropped and why (claimed, assigned, open PR, repo closed to outsiders, AI ban, budget...)."),
-        ("Score", "0.40 × Fit + 0.45 × Landability + Resume bonus (High +10, Medium +5, or ×1.5 when your goal is a resume) ± effort vs your hours per week. Rows are sorted by it."),
+        ("Score", "0.40 × Fit + 0.45 × Landability + Resume bonus (High +10, Medium +5, or ×1.5 when your goal is a resume) ± effort vs your hours per week. From the third issue in the same repo on, −6 each, so the list stays varied. Rows are sorted by it."),
         ("Fit %", "How well the repo's language, topics and the issue text match your stack, plus a bonus if you already depend on the library."),
         ("Landability %", "Odds a PR from you gets merged: the repo's outside-contributor merge rate and reply speed over the last 90 days, "
                           "maintainer invitations, claims, linked PRs, bots, staleness, reproduction. An estimate, not a promise."),

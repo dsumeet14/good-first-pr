@@ -116,6 +116,8 @@ def main():
                  "- [ ] Re-read the thread: checked on %s with no assignee, no open PR and no recent claim. Re-check: things move fast." % a.today]
         if h.get("claim_rule"):
             lines.append("- [ ] Contributing guide says: \"%s\"" % h["claim_rule"])
+        if h.get("pr_rule"):
+            lines.append("- [ ] This repo has its own PR process: \"%s\"" % h["pr_rule"])
         if pol == "Ban":
             lines.append("- [ ] **AI-written contributions are banned here** (%s). Write the code and the text yourself." % (h.get("ai_evidence") or "see repo docs"))
         elif rules & {"Disclosure required", "Own words"}:

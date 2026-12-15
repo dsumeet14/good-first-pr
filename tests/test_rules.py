@@ -57,7 +57,7 @@ class Comments(unittest.TestCase):
             self.assertFalse(scout.CLAIM_RX.search(t), t)
 
     def test_more_ways_to_claim(self):
-        for t in ("Would a PR that validates the flag be welcome?", "I've prepared the changes on my branch", "I have a working fix", "I\u2019m looking at this now"):
+        for t in ("Would a PR that validates the flag be welcome?", "I've prepared the changes on my branch", "I have a working fix", "I'd like to pick this up.", "Root cause confirmed and fix prepared", "I'm interested in investigating this issue", "Opened **PR #40137**", "I\u2019m looking at this now"):
             self.assertTrue(scout.CLAIM_RX.search(t), t)
 
     def test_maintainer_hands_it_to_someone(self):
@@ -74,6 +74,10 @@ class Comments(unittest.TestCase):
         self.assertEqual(scout.fix_language("panicked at query-builder/src/model_ext.rs:120 and lib.rs, see index.ts"), "Rust")
         self.assertEqual(scout.fix_language("see api/db.py, runs next to Node.js and Next.js"), "Python")
         self.assertEqual(scout.fix_language("It crashes on start"), "")
+
+    def test_repo_specific_pr_process(self):
+        self.assertTrue(scout.PR_PROCESS_RX.search("Human-authored pull requests targeting main must be raised through [`no-mistakes`](https://x)."))
+        self.assertFalse(scout.PR_PROCESS_RX.search("Pull requests must be reviewed by a maintainer."))
 
     def test_quotes_are_cut_at_words(self):
         t = "Please pick an issue. " + "word " * 80 + "ask to be assigned before you start " + "tail " * 80
