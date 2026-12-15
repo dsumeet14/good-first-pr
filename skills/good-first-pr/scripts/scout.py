@@ -155,8 +155,8 @@ CLAIM_RULE_RX = re.compile(r"(?i)((ask|request|wait) (to be|for (an? )?(maintain
                            r"(open|create|file) an issue (first|before)|discuss\w* .{0,40}before (starting|opening|submitting|working|you start)|"
                            r"(wait|waiting) (for|until) .{0,40}(approv|assign|confirm|triag)|issues? (must|should) be (approved|triaged|accepted|labell?ed))")
 CLOSED_RX = re.compile(r"(?i)((not|no longer) (currently )?(accept|accepting|taking|reviewing) (any )?(external |outside |public |community |unsolicited |new )?"
-                       r"(contributions|pull requests|prs|code contributions)|pull requests (from|by) (non-?members|external|outside|the community) "
-                       r"(will be|are) (closed|automatically closed|not)|we (do not|don'?t) (accept|merge) (external |outside |community )?(prs|pull requests|contributions))")
+                       r"(contributions|pull requests|prs|code contributions)\b(?!,? *(from|that|which|without|for|with|containing|of|generated|unless|until|by|if)\b)|pull requests (from|by) (non-?members|external|outside|the community) "
+                       r"(will be|are) (closed|automatically closed|not)|we (do not|don'?t) (accept|merge) (external |outside |community )?(prs|pull requests|contributions)\b(?!,? *(from|that|which|without|for|with|containing|of|generated|unless|until|by|if)\b))")
 VOUCH_RX = re.compile(r"(?i)(\bvouch\w*|\binvite[- ]only\b|must be (approved|invited) (by a maintainer )?before (contributing|opening|you))")
 WIN_RX = re.compile(r"(?i)(windows (is )?(not|isn'?t) (officially )?supported|not supported on windows|does(n'?t| not) (work|run) (well )?on windows|"
                     r"(use|using|requires?|recommend\w*|need|via|install) (wsl|wsl2)\b|\bwsl2\b|linux or mac ?os|mac ?os or linux|linux/mac|mac/linux|"
@@ -230,6 +230,10 @@ GATE_RX = re.compile(r"(?i)(accepts? pull requests only for|only (accepts?|revie
                      r"(closing|close) (it|this( pull request| pr)?) automatically|automatically clos\w+|auto-?clos\w+ (this|pull requests|prs)|"
                      r"isn'?t authori[sz]ed|not authori[sz]ed yet|must (reference|link|be linked to) an? (approved|accepted|triaged|existing) issue|"
                      r"pull requests (from|by) (first-time|new|outside|external) contributors (are|will be) (closed|auto))")
+STALE_RX = re.compile(r"(?i)(\bstale\b|(no|any|lack of|without) (recent )?activity|inactiv)")
+NOT_CODE_RX = re.compile(r"(?i)(^\W*(video|blog|blogs|article|articles|podcast|poll|survey|roadmap|announcement|hackathon|show and tell|office hours)\b|"
+                         r"\blooking for (blogs?|articles?|maintainers|contributors|translators|sponsors)\b|\bwho('s| is) using\b|\bshare your\b|"
+                         r"\bintroduce yourself\b|\bagents,? unite\b|\b(umbrella|tracking|meta) issue\b|\[(meta|tracking|umbrella)\]|\bgood first issues?\b)")
 GATE_LABEL_RX = re.compile(r"(?i)\bissues?\b[^.\n]{0,60}(?:marked with the|marked|labell?ed|with the label|has the|have the|with the|carry the)\s+[`'\"*]+([^`'\"*\n]{3,40})[`'\"*]+")
 GATE_ASSIGN_RX = re.compile(r"(?i)(not assigned to|must be assigned|be assigned to (the|this|that|an?)|assigned to you)")
 GATE_TEMPLATE_RX = re.compile(r"(?i)(template|description (is|was) (empty|missing)|checklist|title (doesn'?t|does not|must)|conventional commit)")
@@ -398,8 +402,8 @@ def list_labeled_issues(gh, repo, per_label=25, extra_bug=False):
     labels = gh.pages("/repos/%s/labels" % repo, max_pages=3)
     picked = [l["name"] for l in labels if LIST_LABEL.search(l.get("name", "")) and not NOT_LABEL.search(l.get("name", ""))]
     picked = sorted(picked, key=lambda n: (0 if GFI_LABEL.search(n) else 1, len(n)))[:3]
-    if extra_bug and not picked:
-        picked = [l["name"] for l in labels if re.fullmatch(r"(?i)(type: ?|kind/|t-|🐛 ?)?bug", l.get("name", ""))][:1]
+    if extra_bug:
+        picked = picked[:2] + [l["name"] for l in labels if re.fullmatch(r"(?i)(type: ?|type/|kind/|kind: ?|t-|c-|🐛 ?)?(confirmed )?bug( report)?( 🐛)?", l.get("name", ""))][:1]
     out = []
     for name in picked:
         items = gh.get("/repos/%s/issues" % repo, {"state": "open", "labels": name, "sort": "updated", "direction": "desc", "per_page": per_label}) or []
@@ -543,7 +547,7 @@ def cmd_discover(a):
                     seen.append(b[i])
         notes.append("%d repos found in your languages, issues listed for %d" % (len(seen), min(len(seen), a.max_repos)))
         with cf.ThreadPoolExecutor(max_workers=4 if gh.authed else 1) as ex:
-            for got, _ in ex.map(lambda r: list_labeled_issues(gh, r, per_label=15), seen[: a.max_repos]):
+            for got, _ in ex.map(lambda r: list_labeled_issues(gh, r, per_label=20, extra_bug=True), seen[: a.max_repos]):
                 cands += got
     elif src == "deps":
         cache = jload(os.path.join(a.run, "deps_resolved.json"), {})
@@ -814,7 +818,7 @@ def repo_health(gh, full, profile, field_notes):
                 merged.append(p)  # merged via Gerrit / a maintainer's commit, then closed on GitHub
                 elsewhere += 1
                 continue
-            g = next((b for b in bodies if GATE_RX.search(b)), None)
+            g = next((b for b in bodies if GATE_RX.search(b) and not STALE_RX.search(b)), None)
             if g:
                 gated.append(p)
                 gate_quotes.append(g)
@@ -918,6 +922,8 @@ def repo_health(gh, full, profile, field_notes):
     # accepts outside PRs?
     cm = CLOSED_RX.search(contrib_txt + "\n" + all_txt[:20000])
     vm = VOUCH_RX.search(contrib_txt)
+    if cm and len(merged) >= 5 and (h["merge_rate"] or 0) >= 0.3:
+        cm = None  # a sentence that sounds like "closed" loses to a quarter of merged outside PRs
     if cm:
         acc, aev = "No", "Docs: " + sentence_around(all_txt if cm.re.search(all_txt) else contrib_txt, CLOSED_RX.search(all_txt) or cm)
     elif gate_rule and gate_kind != "template":
@@ -1069,6 +1075,8 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
     # ---- hard facts
     if (node.get("state") or "OPEN") != "OPEN":
         skip = "Issue is closed"
+    elif NOT_CODE_RX.search(title):
+        skip = "Not a code or docs task (announcement, meta or community issue)"
     assignees = [a["login"] for a in ((node.get("assignees") or {}).get("nodes") or []) if a]
     assigned_at = None
     for t in ((node.get("timelineItems") or {}).get("nodes") or []):
@@ -1452,8 +1460,13 @@ def prelim(c, info, profile, dep_repos):
     s += 6 if any(GFI_LABEL.search(l) for l in c.get("labels_gh") or []) else 0
     s += 5 if any(("maintainer comment" in v or "PRs welcome" in v) for v in c.get("found_via", [])) else 0
     age = days_ago(c.get("created_at")) or 0
+    quiet = days_ago(c.get("updated_at")) or 0
     s -= 8 if age < 2 else 0
-    s -= 6 if age > 730 else 0
+    s += 6 if 3 <= age <= 180 else 0
+    s -= 20 if age > 1095 else 12 if age > 730 else 5 if age > 365 else 0
+    s -= 6 if quiet > 180 else 0
+    s -= 40 if NOT_CODE_RX.search(c.get("title") or "") else 0
+    s += 4 if any(re.search(r"(?i)(confirmed|accepted|triaged|ready|contributions?.?welcome|pr.?welcome)", l) for l in c.get("labels_gh") or []) else 0
     s -= 2 * max(0, (c.get("comments") or 0) - 8) ** 0.5
     return s
 
@@ -1593,10 +1606,10 @@ def main():
     p.add_argument("--source", required=True, choices=["labels", "repos", "deps", "welcome", "programs", "targets"])
     p.add_argument("--pages", type=int, default=2)
     p.add_argument("--per-query", type=int, default=20)
-    p.add_argument("--max-repos", type=int, default=100)
+    p.add_argument("--max-repos", type=int, default=120)
     p = sub.add_parser("vet")
-    p.add_argument("--max-repos", type=int, default=60)
-    p.add_argument("--per-repo", type=int, default=3)
+    p.add_argument("--max-repos", type=int, default=100)
+    p.add_argument("--per-repo", type=int, default=4)
     p.add_argument("--workers", type=int, default=4)
     sub.add_parser("rate")
     a = ap.parse_args()

@@ -82,6 +82,23 @@ class Gates(unittest.TestCase):
         self.assertTrue(scout.GATE_ASSIGN_RX.search("automatically closed because you are not assigned to the linked issue"))
 
 
+class RepoRules(unittest.TestCase):
+    def test_closed_to_outsiders(self):
+        self.assertTrue(scout.CLOSED_RX.search("We do not accept pull requests at this time."))
+        self.assertTrue(scout.CLOSED_RX.search("This project is not currently accepting contributions."))
+        self.assertFalse(scout.CLOSED_RX.search("We do not accept PRs from automated contribution farms."))
+        self.assertFalse(scout.CLOSED_RX.search("We do not accept pull requests without tests."))
+
+    def test_stale_bot_is_not_a_gate(self):
+        self.assertTrue(scout.STALE_RX.search("This pull request is now stale and will be closed automatically."))
+
+    def test_not_code(self):
+        for t in ("Looking for blogs and articles you've written", "Video covering good first issues", "Autonomous Agents, Unite!", "[Tracking] v3 release"):
+            self.assertTrue(scout.NOT_CODE_RX.search(t), t)
+        for t in ("Video player freezes on seek"[6:], "Fix crash when sharing a blog post", "Add tracking of retries"):
+            self.assertFalse(scout.NOT_CODE_RX.search(t), t)
+
+
 class AgentBots(unittest.TestCase):
     def test_only_coding_agents_count_as_competition(self):
         for n in ("copilot-swe-agent", "devin-ai-integration", "google-labs-jules"):

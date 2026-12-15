@@ -40,18 +40,19 @@ def deadline_label(deadline, today):
     return "Open"
 
 
-RESUME_BONUS = {"Low": 0, "Medium": 5, "High": 10}
+RESUME_BONUS = {"Low": 0, "Medium": 5, "High": 10}  # x1.5 when the goal is a resume
 
 
 def overall_score(fit, land, resume_value, effort, profile, program_match=False, repo=""):
     """Rank score. 40% fit, 45% landability, plus resume value and time-budget adjustments."""
-    score = 0.40 * (fit or 0) + 0.45 * (land or 0) + RESUME_BONUS.get(resume_value, 0)
+    goal = str(profile.get("goal") or "resume").lower()
+    bonus = RESUME_BONUS.get(resume_value, 0) * (1.5 if goal.startswith("resume") else 1)
+    score = 0.40 * (fit or 0) + 0.45 * (land or 0) + bonus
     hpw = float(profile.get("hours_per_week") or 6)
     if hpw <= 4:
         score += {"S": 5, "M": 0, "L": -10}.get(effort, 0)
     elif hpw <= 10:
         score += {"S": 2, "M": 0, "L": -5}.get(effort, 0)
-    goal = str(profile.get("goal") or "resume").lower()
     if goal.startswith("program") and program_match:
         score += 10
     if goal.startswith("learning") and effort == "S":
