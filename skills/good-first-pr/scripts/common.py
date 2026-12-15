@@ -60,3 +60,13 @@ def overall_score(fit, land, resume_value, effort, profile, program_match=False,
     if goal.startswith("project:") and goal.split(":", 1)[1].strip() == (repo or "").lower():
         score += 15
     return round(score, 1)
+
+
+def utf8_output():
+    """Windows consoles default to a legacy code page, where printing an issue title with an emoji would crash."""
+    import sys
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass

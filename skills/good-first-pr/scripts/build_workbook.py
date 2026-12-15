@@ -21,7 +21,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import DEADLINE_LABELS, LABELS, deadline_label, overall_score  # noqa: E402
+from common import DEADLINE_LABELS, LABELS, deadline_label, overall_score, utf8_output  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -58,7 +58,7 @@ def apply_reviews(run, ranked, skipped, repos, profile):
             if not r:
                 continue
             n += 1
-            for k in ("fit_pct", "landability_pct", "effort", "resume_value", "first_step", "summary", "why", "plan_hint"):
+            for k in ("fit_pct", "landability_pct", "effort", "resume_value", "first_step", "summary", "why", "plan_hint", "approach", "ask"):
                 if o.get(k) not in (None, ""):
                     r[k] = o[k]
             if o.get("risks_add"):
@@ -147,6 +147,7 @@ def fmt_hours(h):
 
 
 def main():
+    utf8_output()
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", default="good-first-pr-run")
     ap.add_argument("--out", default="Good_First_PRs.xlsx")
@@ -383,6 +384,9 @@ def main():
     wb.active = 1
     wb.save(a.out)
     print("saved %s | ranked %d, repos %d, skipped %d, reviewed %d" % (a.out, len(ranked), nh, ns, n_rev))
+    unread = [r["key"] for r in ranked[:10] if not r.get("reviewed")]
+    if unread:
+        print("NOTE: %d of the top 10 have not been read by a reviewer yet: %s" % (len(unread), ", ".join(unread)))
     json.dump({"ranked": ranked, "skipped": skipped}, open(os.path.join(a.run, "final.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
 
 

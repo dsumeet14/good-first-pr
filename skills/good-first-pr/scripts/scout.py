@@ -27,9 +27,10 @@ import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gh_client import GitHub, RateLimited, log  # noqa: E402
-from common import overall_score  # noqa: E402
+from common import overall_score, utf8_output  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+utf8_output()
 REF = os.path.join(os.path.dirname(HERE), "references")
 INSIDER = {"OWNER", "MEMBER", "COLLABORATOR"}
 
@@ -152,11 +153,29 @@ AI_OWN_WORDS = re.compile(r"(?i)(own words|written by (you|a human|yourself|hand
 
 CLA_RX = re.compile(r"(?i)\b(CLA|contributor license agreement|cla[- ]assistant|easycla)\b")
 DCO_RX = re.compile(r"(?i)\b(DCO|developer certificate of origin|signed-off-by|sign[- ]off your commits|git commit -s)\b")
-CLAIM_RULE_RX = re.compile(r"(?i)((ask|request|wait) (to be|for (an? )?(maintainer )?to) assign|\b(must|should|need to|needs to) be assigned|"
-                           r"get (yourself )?assigned|be assigned (to the issue )?before|comment on the issue (first|before|to let)|"
+CLAIM_RULE_RX = re.compile(r"(?i)((ask|request|wait) (to be|for (an? )?(maintainer )?to) assign|\b(must|should|need to|needs to) be assigned|\bwait for assignment\b|"
+                           r"get (yourself )?assigned|be assigned (to the issue )?before\b|comment on (the|one|an|that) (issue )?(first|before|to let|and wait)|"
                            r"(open|create|file) an issue (first|before)|discuss\w* .{0,40}before (starting|opening|submitting|working|you start)|"
-                           r"(wait|waiting) (for|until) .{0,40}(approv|assign|confirm|triag)|\b(agree|agreement|approval|buy-?in|go-ahead|sign-?off) .{0,30}\b(maintainer|team|us|we)\b.{0,40}\b(before|first)\b|"
-                           r"\bbefore (you )?(start|writ|begin|cod|work)\w* .{0,60}\b(maintainer|agree|discuss|approv|issue)|\b(maintainer|team)s? .{0,30}\b(agree|approve|confirm)\w* .{0,40}\b(before|first)\b|issues? (must|should) be (approved|triaged|accepted|labell?ed))")
+                           r"(wait|waiting) (for|until) .{0,40}(approv|assign|confirm|triag)|\bneeds? (a )?(maintainer|team) (agreement|approval)\b|"
+                           r"\bbefore (you )?(start|writ|begin|work|spend)\w*[^.\n]{0,50}?,? ?(please )?\b(comment on|ask\b|open an|create an|share your|discuss|talk to|make sure that there is)|"
+                           r"\btalk to us before\b|issues? (must|should) be (approved|triaged|accepted|labell?ed))")
+CLAIM_RULE_NOT_RX = re.compile(r"(?i)(don'?t need to|no need to|not required|do not need to|needn'?t)")
+# "open an issue first" that only applies to features and large changes, not to a small fix
+BIG_CHANGE_RX = re.compile(r"(?i)(\bfeatures?\b|functionality|\b(significant|bigger|larger|major|big|large|non-?trivial|architecture|architectural)\b|beyond a (small|minor|trivial) fix|new (operation|adapter|mode))")
+
+
+def claim_rule(text):
+    """(quote, scope): scope is 'assign' (wait to be assigned), 'any' (ask first) or 'big' (only for features and large changes)."""
+    for m in CLAIM_RULE_RX.finditer(text or ""):
+        q = sentence_around(text, m)
+        if CLAIM_RULE_NOT_RX.search(q):
+            continue
+        if re.search(r"(?i)\bassign", q) and not re.search(r"(?i)\bassignee\b", q):
+            return q, "assign"
+        return q, "big" if BIG_CHANGE_RX.search(q) else "any"
+    return "", ""
+
+
 CLOSED_RX = re.compile(r"(?i)((not|no longer) (currently )?(accept|accepting|taking|reviewing) (any )?(external |outside |public |community |unsolicited |new )?"
                        r"(contributions|pull requests|prs|code contributions)\b(?!,? *(from|that|which|without|for|with|containing|of|generated|unless|until|by|if)\b)|pull requests (from|by) (non-?members|external|outside|the community) "
                        r"(will be|are) (closed|automatically closed|not)|we (do not|don'?t) (accept|merge) (external |outside |community )?(prs|pull requests|contributions)\b(?!,? *(from|that|which|without|for|with|containing|of|generated|unless|until|by|if)\b))")
@@ -207,7 +226,7 @@ BLOCK_RX = re.compile(r"(?i)(\bwon'?t fix\b|\bnot planned\b|\bworking as intende
                       r"\b(i'?m|i am|we'?re|we are) (already )?(working on|fixing) (this|it)\b)")
 HARD_BLOCK_RX = re.compile(r"(?i)(\bwork (on this )?(has|is) (already )?(started|underway|in progress)\b|\bwe('re| are) (already |currently |actively )working on (this|it|a)\b|won'?t fix|not planned|by design|working as intended|not a bug|(this|it|that|which|issue|request)( is|'s| would be| seems| feels) (a bit |currently |probably )?out of scope|"
                            r"(don'?t|do not) (open|submit|work)|internally|ourselves|not (going|planning) to|(working on|fixing) (this|it))")
-OFFER_RX = re.compile(r"(?i)(\[x\][^\n]{0,100}(willing|happy|able|like|want|interested|submit|contribut|\bpr\b|pull request|fix)|"
+OFFER_RX = re.compile(r"(?i)(\bwe('d| would|'ll| will| can) (send|open|submit|raise)\b[^.\n]{0,25}\b(pr|pull request|patch)\b|\[x\][^\n]{0,100}(willing|happy|able|like|want|interested|submit|contribut|\bpr\b|pull request|fix)|"
                       r"\b(i('m| am)?|i'?d|i would|i'?ll|i will|happy|willing|glad|able)\b[^.\n]{0,40}\b(submit|open|send|make|create|contribute|raise|put up|work on)\b"
                       r"[^.\n]{0,25}\b(a |the |my )?(pr|pull request|fix|patch)\b|\bi can (work on|fix|take|submit) (this|it|a pr|a fix)\b)")
 
@@ -258,7 +277,7 @@ GATE_RX = re.compile(r"(?i)(accepts? pull requests only for|only (accepts?|revie
 STALE_RX = re.compile(r"(?i)(\bstale\b|(no|any|lack of|without) (recent )?activity|inactiv)")
 NOT_CODE_RX = re.compile(r"(?i)(^\W*(solved|tracker|usage|video|blog|blogs|article|articles|podcast|poll|survey|roadmap|announcement|hackathon|show and tell|office hours)\b|"
                          r"\blooking for (blogs?|articles?|maintainers|contributors|translators|sponsors)\b|\bwho('s| is) using\b|\bshare your\b|"
-                         r"\badd your (company|organi[sz]ation|project|team)\b|\b(request for|looking for|seeking) feedback\b|\busing \S+ in production\?|"
+                         r"\badd your (company|organi[sz]ation|project|team)\b|\b(request for|looking for|seeking) feedback\b|\busing \S+ in production\?|\bhelp (us )?shape\b|\btakes? \d+ min|"
                          r"\bintroduce yourself\b|\bagents,? unite\b|\b(umbrella|tracking|meta) issue\b|\[(meta|tracking|umbrella)\]|\bgood first issues?\b)")
 PROPOSAL_RX = re.compile(r"(?i)^\W*(\[?(rfc|proposal|discussion|idea|question|design)\b)")
 GATE_LABEL_RX = re.compile(r"(?i)\bissues?\b[^.\n]{0,60}(?:marked with the|marked|labell?ed|with the label|has the|have the|with the|carry the)\s+[`'\"*]+([^`'\"*\n]{3,40})[`'\"*]+")
@@ -900,7 +919,7 @@ def repo_health(gh, full, profile, field_notes):
             gate_rule, gate_label = "", ""
     h.update({
         "prs_sampled": len(prs), "prs_total_90d": total_prs, "outside_prs": len(outside), "merged": len(merged), "closed_unmerged": len(closed_un),
-        "merged_elsewhere": elsewhere, "auto_closed_by_gate": len(gated), "gate_rule": gate_rule, "gate_label": gate_label, "gate_kind": gate_kind if gate_rule else "",
+        "merged_people": len({(p.get("author") or {}).get("login") for p in merged}), "merged_elsewhere": elsewhere, "auto_closed_by_gate": len(gated), "gate_rule": gate_rule, "gate_label": gate_label, "gate_kind": gate_kind if gate_rule else "",
         "open": len(open_), "merge_rate": round(len(merged) / decided, 2) if decided >= 3 else None,
         "insider_prs": len([p for p in prs if p.get("authorAssociation") in INSIDER and not is_bot(p.get("author"))]),
         "likely_staff": sorted(likely_staff), "bot_prs": len(bots), "agent_bot_prs": len(agent_bots),
@@ -977,8 +996,7 @@ def repo_health(gh, full, profile, field_notes):
     dco = bool(DCO_RX.search(contrib_txt)) or "dco_config" in files or any("dco" in (w or "").lower() for w in docs["_workflows"])
     h["cla"] = "CLA + DCO" if cla and dco else "CLA" if cla else "DCO (sign-off)" if dco else "None found"
     h["cla_evidence"] = ("CLA bot on PRs: " + ", ".join(cla_bot)) if cla_bot else ("Workflow: " + ", ".join(cla_wf)) if cla_wf else ""
-    m = CLAIM_RULE_RX.search(contrib_txt)
-    h["claim_rule"] = sentence_around(contrib_txt, m) if m else ""
+    h["claim_rule"], h["claim_rule_scope"] = claim_rule(contrib_txt)
     m = PR_PROCESS_RX.search(contrib_txt)
     h["pr_rule"] = sentence_around(contrib_txt, m) if m else ""
     h["pr_template"] = files.get("pr_template", ("", ""))[0]
@@ -1021,7 +1039,7 @@ def repo_health(gh, full, profile, field_notes):
     elif h["merge_rate"] is not None and h["merge_rate"] < 0.2 and decided >= 8:
         acc, aev = "Rarely", "Only %d of %d decided outside PRs merged in the last 90 days" % (len(merged), decided)
     elif len(merged) >= 2:
-        acc, aev = "Yes", "%d outside PRs merged in 90 days%s" % (len(merged), (" (%d via Gerrit/commit, closed on GitHub)" % elsewhere) if elsewhere else "")
+        acc, aev = "Yes", "%d outside PRs by %d people merged in 90 days%s" % (len(merged), h["merged_people"], (" (%d via Gerrit/commit, closed on GitHub)" % elsewhere) if elsewhere else "")
         if "closed" in fn_kinds:
             aev += " (contradicts a Dec 2026 field note that it was closed — live data wins)"
     else:
@@ -1056,7 +1074,8 @@ def sentence_around(text, m, width=220):
         if hi < e:
             sp = text.rfind(" ", m.end(), hi)
             e, post = (sp if sp != -1 else hi), "…"
-    return pre + re.sub(r"\s+", " ", text[s:e]).strip() + post
+    quote = re.sub(r"\s+", " ", re.sub(r"\*\*|^\s*[#>]+\s", "", text[s:e], flags=re.M)).strip()
+    return pre + quote + post
 
 
 # ----------------------------------------------------------------------------- issue details
@@ -1171,7 +1190,7 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
     reporter = (node.get("author") or {}).get("login")
     last_act = min([days_ago(x.get("createdAt")) for x in comments if x.get("createdAt") and not is_bot(x.get("author"))] + [age])
     lab_txt = " ".join(labels)
-    is_bug = bool(BUG_LABEL.search(lab_txt)) or (bool(BUG_TITLE.search(title)) and not DOCS_RX.search(lab_txt))
+    is_bug = bool(BUG_LABEL.search(re.sub(r"(?i)good.?first.?bug", " ", lab_txt))) or (bool(BUG_TITLE.search(title)) and not DOCS_RX.search(lab_txt))
     is_docs = bool(re.search(r"(?i)\bdoc", lab_txt)) or bool(re.search(r"(?i)^\W*(docs?|documentation)\b|\b(typo|readme)\b", title))
     pos, neg, labels_out, skip = [], [], [], None
     claim_first = []
@@ -1382,7 +1401,11 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
     mr = h.get("merge_rate")
     if mr is not None:
         land += (mr - 0.5) * 50
-        (pos if mr >= 0.5 else neg).append("Outside PRs merged: %d of %d decided in 90d (%d%%)" % (h["merged"], h["merged"] + h["closed_unmerged"], round(mr * 100)))
+        (pos if mr >= 0.5 else neg).append("Outside PRs merged: %d of %d decided in 90d (%d%%), from %d %s" % (
+            h["merged"], h["merged"] + h["closed_unmerged"], round(mr * 100), h.get("merged_people", 0), "person" if h.get("merged_people") == 1 else "people"))
+        if h["merged"] >= 4 and h.get("merged_people", 9) <= 2:
+            land -= 8
+            neg.append("Nearly all merged outside PRs come from the same %s" % ("person" if h["merged_people"] == 1 else "two people"))
     else:
         land -= 5
         neg.append("Too few outside PRs in 90d to judge merge rate")
@@ -1535,7 +1558,7 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
         neg.append("No activity for %dd" % last_act)
     if not linked and not claims and not assignees:
         pos.append("No claims, assignees or linked PRs")
-    if h.get("claim_rule"):
+    if h.get("claim_rule") and (h.get("claim_rule_scope") != "big" or not (is_bug or is_docs)):
         claim_first.append("repo rule")
     if h.get("accepts_outside") == "Rarely":
         land = min(land, 35)
@@ -1732,37 +1755,34 @@ def cmd_vet(a):
         c["_pre"] = prelim(c, info, profile, dep_repos)
         by_repo.setdefault(info["full_name"], []).append(c)
     # 2. keep the most promising repos/issues within the API budget; issues a reviewer approved always stay in
-    for repo in list(by_repo):
-        keep = []
-        for c in by_repo[repo]:
+    # (a rejected issue keeps its slot, so a re-run doesn't swap in another one nobody has read)
+    for repo, items in by_repo.items():
+        for c in items:
             k = "%s#%s" % (repo, c["number"])
-            if k.lower() in rejected:
-                skipped.append({"key": k, "repo": repo, "title": c.get("title"), "url": c.get("url"), "reason": rejected[k.lower()],
-                                "detail": "", "found_via": c.get("found_via"), "stage": "reviewed"})
-                continue
             if k.lower() in approved:
                 c["_pre"] += 1000
-            keep.append(c)
-        if keep:
-            by_repo[repo] = keep
-        else:
-            del by_repo[repo]
+            elif k.lower() in rejected:
+                c["_rejected"] = True
+                skipped.append({"key": k, "repo": repo, "title": c.get("title"), "url": c.get("url"), "reason": rejected[k.lower()],
+                                "detail": "", "found_via": c.get("found_via"), "stage": "reviewed"})
     ranked_repos = sorted(by_repo.items(), key=lambda kv: -max(x["_pre"] for x in kv[1]))
     if not gh.authed:
         a.max_repos = min(a.max_repos, 4)
         a.per_repo = min(a.per_repo, 2)
     chosen = ranked_repos[: a.max_repos]
     for repo, items in ranked_repos[a.max_repos:]:
-        for c in items:
+        for c in (x for x in items if not x.get("_rejected")):
             skipped.append({"key": "%s#%s" % (repo, c["number"]), "repo": repo, "title": c.get("title"), "url": c.get("url"),
                             "reason": "Not vetted (outside top %d repos by first-pass fit)" % a.max_repos, "detail": "", "found_via": c.get("found_via"), "stage": "budget"})
     work = []
     for repo, items in chosen:
         items.sort(key=lambda x: -x["_pre"])
-        for c in items[a.per_repo:]:
+        for c in (x for x in items[a.per_repo:] if not x.get("_rejected")):
             skipped.append({"key": "%s#%s" % (repo, c["number"]), "repo": repo, "title": c.get("title"), "url": c.get("url"),
                             "reason": "Not vetted (only top %d issues per repo)" % a.per_repo, "detail": "", "found_via": c.get("found_via"), "stage": "budget"})
-        work.append((repo, items[: a.per_repo]))
+        items = [x for x in items[: a.per_repo] if not x.get("_rejected")]
+        if items:
+            work.append((repo, items))
     work_issues = sum(len(x[1]) for x in work)
     log("vetting %d repos / %d issues (workers=%d, authed=%s)" % (len(work), work_issues, a.workers, gh.authed))
 

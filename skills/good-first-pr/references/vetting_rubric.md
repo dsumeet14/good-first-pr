@@ -6,7 +6,7 @@ What `scout.py vet` measures, how scores are computed, when an issue is skipped,
 
 | Check | How | Notes |
 |---|---|---|
-| **Outside-contributor merge rate** | GraphQL search of PRs created 90→60, 60→30 and 30→7 days ago (50 per window, spread across the quarter). Outside = `authorAssociation` not OWNER/MEMBER/COLLABORATOR and not a bot. Rate = merged / (merged + closed unmerged), shown when ≥3 are decided | PRs from the last 7 days are excluded because they haven't had time to be decided. Staff with private org membership look like outsiders, so anyone who opened 6+ PRs and at least 10% of the sample is left out |
+| **Outside-contributor merge rate** | GraphQL search of PRs created 90→60, 60→30 and 30→7 days ago (50 per window, spread across the quarter). Outside = `authorAssociation` not OWNER/MEMBER/COLLABORATOR and not a bot. Rate = merged / (merged + closed unmerged), shown when ≥3 are decided, with the number of different people behind the merges (−8 when 4+ merges come from one or two people) | PRs from the last 7 days are excluded because they haven't had time to be decided. Staff with private org membership look like outsiders, so anyone who opened 6+ PRs and at least 10% of the sample is left out |
 | **Accepts outside PRs?** | `No` if CONTRIBUTING/README says so (ignored when ≥5 outside PRs were merged at ≥30%), or ≥6 decided outside PRs and 0 merged, or a field note says closed and live data shows fewer than 2 merges. `Gated` if automation closes outside PRs that break a rule (see below). `Vouch needed` if the docs mention a vouch or invite. `Rarely` if under 20% of ≥8 decided outside PRs were merged (Landability capped at 35). `Yes` if ≥2 outside PRs were merged. Otherwise `Unclear` | Live merges override an old field note, and the workbook says so |
 | **PR gate** | ≥2 outside PRs closed with an automated message ("closed because you are not assigned to the linked issue"). Kinds: `assign`, `issue` (needs an approved/labelled issue), `template`, `other` | Gated closures are left out of the merge rate. Stale-bot closures are not a gate: they count as closed unmerged. If the message names a label the issue must carry, issues without it are skipped |
 | **Merged elsewhere** | Closed PRs whose last comments say they landed via Gerrit, a maintainer's commit, etc. | Counted as merged |
@@ -16,7 +16,7 @@ What `scout.py vet` measures, how scores are computed, when an issue is skipped,
 | **Coding-agent PRs** | PRs opened by coding agents (Copilot, Devin, Jules, Sweep, Claude, Codex, `*-agent`…). Release, translation and dependency bots are ignored: they don't compete for issues | ≥3 in the sample, or ≥2 bot PRs on fresh issues, or a field note → `Bot risk` |
 | **AI policy** | Sentences containing an AI term (minus the repo's own name) in CONTRIBUTING, the PR template, AI-policy files (`AI_POLICY.md`…) and the README, classified as `Ban` / `Own words` / `Disclosure required` / `Strict on low-effort AI` / `AI-friendly` (ships AGENTS.md, CLAUDE.md, copilot-instructions…) / `None found` | Evidence is quoted. "AI-assisted is fine, AI-generated isn't" counts as strict, not as a ban. If the docs say nothing, a maintainer's remark while closing a PR ("we require human review") counts as `Strict on low-effort AI`. Policies on external docs sites are missed, so reviewers check. A dated field note fills a gap but is marked "re-check" |
 | **CLA / DCO** | CONTRIBUTING mentions it, a CLA bot commented on sampled PRs, `.github/dco.yml` exists, or a workflow file is named `cla*` / `dco` | |
-| **Claim / assignment rule** | CONTRIBUTING phrases like "ask to be assigned", "comment on the issue first", "agree with a maintainer before you start", "issues must be triaged" | Adds `Claim first` to every issue in the repo |
+| **Claim / assignment rule** | CONTRIBUTING phrases like "ask to be assigned", "comment on the issue first", "agree with a maintainer before you start", "issues must be triaged". Split into "wait to be assigned", "ask first" and "only for features and large changes" | Adds `Claim first` (for the last kind, not to bugs and docs) |
 | **PR process** | "Pull requests must be raised through `<tool>`" in CONTRIBUTING | −4, shown in Repo Health and in the claim draft |
 | **Setup cost** | Root files → toolchain (Node/pnpm monorepo, Python/uv, Rust, Go, JVM, C/C++, Docker Compose, devcontainer) a rough disk estimate (clone × 1.6 + dependencies), and services CONTRIBUTING names (Postgres, Redis…) | Low / Medium / High. Compared against `disk_budget_gb` |
 | **Windows note** | Docs mention WSL, "Linux or macOS", "not supported on Windows"…, or a field note | Only flags when the user is on Windows |
@@ -80,6 +80,8 @@ Write `<run>/review_<agent>.json`, a JSON list:
   {"key": "owner/repo#123",
    "summary": "Date parser returns UTC instead of local time when the input has no offset.",
    "plan_hint": ["Reproduce with the snippet in the issue on main", "Fix tz handling in src/parse.ts:parseDate", "Add tests for offset-less input", "Run pnpm test"],
+   "approach": "I'd fix the timezone handling in parseDate and add tests for input without an offset.",
+   "ask": "Should that be the new default, or behind an option?",
    "checked": "Read 9 comments + PR search on 2026-12-15: no claim, no PR; maintainer confirmed the bug.",
    "fit_pct": 80, "landability_pct": 72, "effort": "S",
    "add_labels": ["Claim first"], "remove_labels": [],
@@ -89,7 +91,8 @@ Write `<run>/review_<agent>.json`, a JSON list:
   {"repo": "owner/repo", "ai_policy": "Disclosure required", "ai_evidence": "Docs site: 'Please disclose any use of AI tools in your PR description.'", "claim_rule": "…"}
 ]
 ```
-Only include the fields you're changing. Scores are recomputed from your values. `vet` reads these files too: a re-run keeps every issue you approved, drops the ones you rejected, and adds an issue you picked yourself even if discovery never returned it. Never post, react or assign anything.
+`plan_hint` is the user's private plan. `approach` (one to three sentences) and `ask` (one question) are what goes into the public claim comment, so write them for the maintainer: no to-dos, and nothing you haven't checked.
+Only include the fields you're changing. Scores are recomputed from your values. `vet` reads these files too: a re-run keeps every issue you approved, drops the ones you rejected (without swapping in others nobody has read; raise `--per-repo` to see more), and adds an issue you picked yourself even if discovery never returned it. Never post, react or assign anything.
 
 ## D. Hand-check before delivering (the orchestrator does this for the top 10)
 - Open each of the top 10 issue links: open, unassigned, no PR in the sidebar's Development section, no fresh "I'm on it".

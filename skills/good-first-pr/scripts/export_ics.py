@@ -16,7 +16,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import deadline_label  # noqa: E402
+from common import deadline_label, utf8_output  # noqa: E402
 
 
 def esc(s):
@@ -60,6 +60,7 @@ def event(uid, date, summary, desc, url, alarms):
 
 
 def main():
+    utf8_output()
     ap = argparse.ArgumentParser()
     ap.add_argument("--programs", required=True)
     ap.add_argument("--out", required=True)

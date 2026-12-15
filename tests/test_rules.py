@@ -65,6 +65,12 @@ class Comments(unittest.TestCase):
             self.assertTrue(scout.GOAHEAD_RX.search(t), t)
         self.assertFalse(scout.GOAHEAD_RX.search("PRs welcome."))
 
+    def test_reporter_offers(self):
+        for t in ("- [x] I'm willing to submit a PR", "we'd send that small PR and test the sign-in", "I can open a pull request for this"):
+            self.assertTrue(scout.OFFER_RX.search(t), t)
+        for t in ("- [ ] I'm willing to submit a PR", "We will open an issue upstream"):  # an unticked box is not an offer
+            self.assertFalse(scout.OFFER_RX.search(scout.strip_template_noise(t)), t)
+
     def test_soft_no(self):
         for t in ("Horizontal scaling is not on our roadmap", "This is P4, nice to have", "I'd defer this until the new panel ships"):
             self.assertTrue(scout.SOFT_NO_RX.search(t), t)
@@ -74,6 +80,21 @@ class Comments(unittest.TestCase):
         self.assertEqual(scout.fix_language("panicked at query-builder/src/model_ext.rs:120 and lib.rs, see index.ts"), "Rust")
         self.assertEqual(scout.fix_language("see api/db.py, runs next to Node.js and Next.js"), "Python")
         self.assertEqual(scout.fix_language("It crashes on start"), "")
+
+    def test_claim_rules(self):
+        cases = {
+            "Before you start working on an issue, please comment on the issue and wait for it to be assigned to you.": "assign",
+            "Comment on the issue before starting so we don't duplicate work.": "any",
+            "Before starting work, share your proposed change with the maintainers.": "any",
+            "Open an issue before writing code for a new feature.": "big",
+            "For anything beyond a small fix, open an issue first.": "big",
+            "You don't need to wait to be assigned.": "",
+            "You can get the number your PR will be assigned beforehand using the API.": "",
+            "Before code changes, check the review and issue lessons.": "",
+            "You want to ensure that the core team agrees with your implementation before you submit it.": "",
+        }
+        for text, scope in cases.items():
+            self.assertEqual(scout.claim_rule(text)[1], scope, text)
 
     def test_repo_specific_pr_process(self):
         self.assertTrue(scout.PR_PROCESS_RX.search("Human-authored pull requests targeting main must be raised through [`no-mistakes`](https://x)."))

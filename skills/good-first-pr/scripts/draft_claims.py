@@ -14,8 +14,13 @@ import json
 import os
 import re
 
+from common import utf8_output
+
 NOT_A_CHECK = re.compile(r"(?i)(^_|release|publish|deploy|docs?\b|stale|label|triage|dependabot|renovate|codeql|scorecard|crowdin|bump|backport|"
                          r"changelog|welcome|greet|lock|cla\b|notify|nightly|cron|preview|docker|image|sync|auto)")
+
+
+PRIVATE_STEP = re.compile(r"(?i)^(ask|sign|install|read|check|confirm|agree|start|propose|open the pr|run the tests|find the page)\b")
 
 
 def ci_checks(h):
@@ -57,6 +62,7 @@ def plan_lines(r, h):
 
 
 def main():
+    utf8_output()
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", default="good-first-pr-run")
     ap.add_argument("--top", type=int, default=10)
@@ -97,13 +103,22 @@ def main():
         elif "stale assignment" in reasons:
             opener = "Hi! This has been assigned for a while with no activity. Is it still being worked on? If not, I'd like to take it."
         ask = "Could you assign it to me, or let me know if someone is already on it?"
-        if "decision" in reasons:
+        scope = h.get("claim_rule_scope")
+        if r.get("ask"):  # written by the reviewer
+            ask = r["ask"]
+        elif "decision" in reasons:
             ask = "Before I start, which approach would you prefer? <ADD THE SPECIFIC QUESTION AFTER READING THE THREAD>"
-        elif h.get("claim_rule") or "repo rule" in reasons:
-            ask = "Could you assign it to me? (I saw the contributing guide asks for that before starting.)"
+        elif scope == "assign":
+            ask = "Could you assign it to me? (The contributing guide asks for that before starting.)"
+        elif "repo rule" in reasons:
+            ask = "Does this plan sound right to you before I start?"
         elif "triage" in reasons or "untouched" in reasons:
             ask = "Could a maintainer confirm this is wanted before I open a PR?"
         understanding = ("My understanding: %s" % summary) if summary else "<ONE SENTENCE IN YOUR WORDS: WHAT IS BROKEN OR MISSING>"
+        # the public comment gets the approach only: chores like "sign the CLA" or "read X first" stay in your private plan
+        public = r.get("approach") or [p for p in plan if not PRIVATE_STEP.search(p)] or plan
+        public = public if isinstance(public, list) else [public]
+        public_txt = "\n".join("%d. %s" % (i, p) for i, p in enumerate(public, 1)) if len(public) > 1 else public[0]
         plan_txt = "\n".join("%d. %s" % (i, p) for i, p in enumerate(plan, 1))
 
         lines = ["# Claim draft: %s" % r["title"], "",
@@ -130,7 +145,7 @@ def main():
             lines.append("- [ ] Sign the CLA when the bot asks on your first PR.")
         if "DCO" in (h.get("cla") or ""):
             lines.append("- [ ] Sign off every commit (`git commit -s`), the DCO check fails otherwise.")
-        lines.append("- [ ] Base branch: `%s`%s." % (h.get("default_branch") or "?", ("; PR template `%s` has %d checkboxes to fill" % (h["pr_template"], h.get("pr_template_checkboxes", 0))) if h.get("pr_template") else ""))
+        lines.append("- [ ] Base branch: `%s`%s." % (h.get("default_branch") or "?", ("; PR template `%s` has %d checkbox%s to fill" % (h["pr_template"], h.get("pr_template_checkboxes", 0), "" if h.get("pr_template_checkboxes") == 1 else "es")) if h.get("pr_template") else ""))
         lines.append("- [ ] Setup: %s, roughly %s GB on disk (%s cost)." % (", ".join(h.get("toolchain", [])) or "unknown toolchain", h.get("disk_estimate_gb", "?"), h.get("setup_cost", "?")))
         if h.get("windows_note") and str(profile.get("os", "")).lower().startswith("win"):
             lines.append("- [ ] Windows: \"%s\" → use WSL2 or the repo's devcontainer." % h["windows_note"][:200])
@@ -140,7 +155,7 @@ def main():
                       "- %s" % opener, "- What you understood the problem to be (one sentence).",
                       "- Your plan in 2–3 short steps (see below).", "- %s" % ask, ""]
         else:
-            comment = [opener, "", understanding, "", "Plan:", plan_txt, "", ask]
+            comment = [opener, "", understanding, "", "Plan:", public_txt, "", ask]
             if disclose:
                 comment += ["", "_Disclosure: an AI assistant helped me find this issue and draft this comment._"]
             lines += ["```markdown"] + comment + ["```", "",
