@@ -1,0 +1,32 @@
+# Good First PR
+
+> A free Claude skill that finds open-source issues you can realistically get merged. Give Claude a CV or GitHub username and it returns about 10 issues that match the person's stack, are still unclaimed, and sit in repos that merge outside contributors' pull requests.
+
+A skill is a folder of instructions and scripts that Claude loads when you ask for this kind of work. Good First PR also runs in Codex and other hosts that read SKILL.md. Version 1.0.0, MIT licensed, made by Sumeet Dube.
+
+## Key facts
+
+- Searches good-first-issue and help-wanted labels, libraries the person already uses, issues where a maintainer said "PRs welcome", and GSoC or LFX projects.
+- Checks every repo: merge rate for outside PRs over 90 days, maintainer reply time, bots, AI policy, CLA or DCO, and setup cost.
+- Checks every issue: assignees, open and linked PRs, claims in the comments, maintainer invitations, reproduction, age, and effort.
+- Delivers an Excel workbook (Ranked Issues, Repo Health, Skipped, How to Read), a draft claim comment for each of the top 10, and a calendar file of program deadlines when relevant.
+- In the test run on 15 December 2026, 395 of the 540 issues checked in full were dropped: 225 had an open PR, 50 were claimed, 72 were ruled out by reading the thread, and 48 were stale, already fixed, or in repos closed to outside or AI-written PRs.
+- 40 of the 126 repos with enough data had merged fewer than half of their outside PRs.
+- Read-only: it never comments, forks, stars, follows, or opens issues or pull requests.
+- Skips repos that ban AI-written code when the person codes with an agent, and labels repos that require disclosure.
+- Needs Python 3.9 or later. A logged-in GitHub CLI is recommended; without it GitHub allows 60 requests an hour.
+
+## Install
+
+- Claude Code (v2.1.275 or later): `/plugin install good-first-pr --marketplace dsumeet14/good-first-pr`
+- Claude Code from a terminal: `claude plugin marketplace add dsumeet14/good-first-pr` then `claude plugin install good-first-pr@good-first-pr`
+- Any Agent Skills host: `npx skills add dsumeet14/good-first-pr`
+- claude.ai: upload [good-first-pr.skill](https://github.com/dsumeet14/good-first-pr/releases/latest/download/good-first-pr.skill) in Settings → Capabilities → Skills
+
+## Links
+
+- [Website](https://dsumeet14.github.io/good-first-pr/)
+- [Source and README](https://github.com/dsumeet14/good-first-pr)
+- [Example workbook, for a fictional developer](https://github.com/dsumeet14/good-first-pr/raw/main/examples/Example_Good_First_PRs.xlsx)
+- [SKILL.md](https://github.com/dsumeet14/good-first-pr/blob/main/skills/good-first-pr/SKILL.md)
+- [Report an issue](https://github.com/dsumeet14/good-first-pr/issues)

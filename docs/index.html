@@ -1,207 +1,673 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="no-js">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Good First PR: good first issue finder for Claude | Open-source issues you can get merged</title>
-<meta name="description" content="Free Claude skill that finds open-source issues to contribute to: good first issues still unclaimed, in repos that merge outside PRs, ranked in Excel.">
+<title>Good First PR: good first issue finder for Claude</title>
+<meta name="description" content="Give Claude your CV or GitHub username and get about 10 open-source issues to contribute to: unclaimed, vetted, in repos that merge outside PRs.">
 <link rel="canonical" href="https://dsumeet14.github.io/good-first-pr/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#2B2350">
-
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0B0F0D">
+<meta name="author" content="Sumeet Dube">
 <meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
 <meta property="og:site_name" content="Good First PR">
-<meta property="og:title" content="Good First PR: good first issue finder for Claude">
-<meta property="og:description" content="Your CV or GitHub username in, about 10 open-source issues you can actually get merged out: unclaimed, vetted against live GitHub data, ranked in Excel, with draft claim comments.">
+<meta property="og:title" content="Find open-source issues you can actually get merged">
+<meta property="og:description" content="Give Claude your CV or GitHub username and get about 10 open-source issues to contribute to: unclaimed, vetted, in repos that merge outside PRs.">
 <meta property="og:url" content="https://dsumeet14.github.io/good-first-pr/">
 <meta property="og:image" content="https://dsumeet14.github.io/good-first-pr/social-preview.png">
+<meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
-<meta property="og:image:alt" content="Good First PR: an Excel workbook of vetted open-source issues ranked by the odds of getting merged">
+<meta property="og:image:alt" content="540 issues as a contribution-style grid. Most cells are dim because the issue was dropped; 145 are lit green because it is still open to you.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Good First PR: good first issue finder for Claude">
-<meta name="twitter:description" content="About 10 open-source issues you can actually get merged, vetted against live GitHub data. Free Claude skill.">
+<meta name="twitter:title" content="Find open-source issues you can actually get merged">
+<meta name="twitter:description" content="Give Claude your CV or GitHub username and get about 10 open-source issues to contribute to: unclaimed, vetted, in repos that merge outside PRs.">
 <meta name="twitter:image" content="https://dsumeet14.github.io/good-first-pr/social-preview.png">
-
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  "name": "Good First PR",
-  "alternateName": "good-first-pr",
-  "description": "A Claude skill that finds open-source issues to contribute to. It starts from a CV or GitHub username, searches GitHub for good first issues and maintainer invitations, then checks claims, linked pull requests, outside-contributor merge rate, maintainer reply time, bots, AI policy and CLA, and delivers about 10 ranked issues in an Excel workbook with draft claim comments.",
-  "applicationCategory": "DeveloperApplication",
-  "applicationSubCategory": "Open-source contribution finder",
-  "operatingSystem": "Windows, macOS, Linux (Claude Code); web (claude.ai)",
-  "softwareVersion": "1.0.0",
-  "url": "https://dsumeet14.github.io/good-first-pr/",
-  "downloadUrl": "https://github.com/dsumeet14/good-first-pr",
-  "installUrl": "https://github.com/dsumeet14/good-first-pr#install",
-  "image": "https://dsumeet14.github.io/good-first-pr/social-preview.png",
-  "screenshot": "https://dsumeet14.github.io/good-first-pr/hero.png",
-  "license": "https://opensource.org/licenses/MIT",
-  "isAccessibleForFree": true,
-  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-  "keywords": "good first issue finder, open source contribution, first pull request, GSoC, LFX Mentorship, Claude skill, Claude Code plugin, GitHub issues",
-  "author": { "@type": "Person", "name": "Sumeet Dube", "url": "https://github.com/dsumeet14" },
-  "sameAs": ["https://github.com/dsumeet14/good-first-pr"]
-}
-</script>
+<meta name="twitter:image:alt" content="540 issues as a contribution-style grid. Most cells are dim because the issue was dropped; 145 are lit green because it is still open to you.">
+<script>document.documentElement.className="js"</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&amp;family=IBM+Plex+Sans:wght@400;500&amp;display=swap">
 <style>
-:root{--ink:#1d1d1f;--muted:#5f5f5f;--navy:#2B2350;--accent:#1A7F37;--link:#5B34B5;--bg:#F6F5FA;--card:#fff;--line:#e0dcea}
-*{box-sizing:border-box}
-body{margin:0;font:17px/1.6 "Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
-a{color:var(--link)}
-.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
-nav{display:flex;justify-content:space-between;align-items:center;padding:18px 0}
-nav b{font-size:17px;color:var(--navy)}
-nav a{text-decoration:none;font-weight:600}
-header{padding:28px 0 8px}
-.kicker{color:var(--accent);font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:13px}
-h1{font-size:clamp(34px,5.2vw,56px);line-height:1.08;letter-spacing:-1px;margin:10px 0 16px;color:var(--navy)}
-.lead{font-size:20px;max-width:760px;color:#333}
-.cta{display:flex;gap:12px;flex-wrap:wrap;margin:24px 0 30px}
-.btn{display:inline-block;padding:11px 18px;border-radius:9px;font-weight:700;text-decoration:none;border:1px solid var(--link)}
-.btn.primary{background:var(--link);color:#fff}
-.btn.ghost{background:#fff;color:var(--link)}
-.hero img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line);box-shadow:0 18px 50px rgba(43,35,80,.16);background:#fff}
-.cap{color:var(--muted);font-size:14.5px;margin:10px 0 0}
-section{padding:46px 0 6px}
-h2{font-size:30px;letter-spacing:-.4px;margin:0 0 14px;color:var(--navy)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;min-width:0}
-.card h3{margin:0 0 6px;font-size:18px}
-.card p{margin:0;color:#444;font-size:15.5px}
-.num{display:inline-flex;width:28px;height:28px;border-radius:50%;background:var(--navy);color:#fff;font-weight:700;align-items:center;justify-content:center;font-size:14px;margin-bottom:8px}
-.tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
-table{border-collapse:collapse;width:100%;font-size:15.5px}
-th,td{text-align:left;padding:10px 14px;border-bottom:1px solid #eee;vertical-align:top}
-tr:last-child td{border-bottom:0}
-th{background:var(--navy);color:#fff;font-size:14px}
-.lab{display:inline-block;padding:2px 10px;border-radius:12px;font-weight:700;font-size:14px}
-pre{background:#1F1A3A;color:#f3f3f3;padding:12px 62px 12px 14px;border-radius:9px;white-space:pre-wrap;word-break:break-word;font-size:13.5px;margin:6px 0 0;position:relative}
-code{font-family:ui-monospace,SFMono-Regular,Consolas,Menlo,monospace}
-.copy{position:absolute;top:7px;right:7px;background:#453a78;color:#fff;border:0;border-radius:6px;padding:3px 9px;font-size:12px;cursor:pointer}
-.install .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}
-.install .card{display:flex;flex-direction:column}
-details{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:10px}
-summary{font-weight:700;cursor:pointer}
-details p{margin:8px 0 0;color:#333}
-li{margin-bottom:6px}
-footer{padding:46px 0 40px;color:var(--muted);font-size:14.5px}
-@media (max-width:640px){body{font-size:16px}.lead{font-size:18px}}
+:root{
+color-scheme:dark;
+--page:#0B0F0D;--s1:#101613;--s2:#171E1A;--s3:#202924;
+--line:rgba(233,238,235,.09);--line-2:rgba(233,238,235,.17);
+--text:#E9EEEB;--text-2:#A3ADA7;--text-3:#87928C;
+--accent:#39D353;--accent-hover:#5BE072;--on-accent:#04140A;
+--cell-pr:#1D2622;--cell-claim:#28322D;--cell-thread:#36423C;--cell-stale:#485650;
+--cell-left:#1F8F3A;--cell-best:#39D353;--cell-on:#C6D0CA;
+--warn:#D6A548;--stop:#E0796B;
+--sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+--mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+--ease:cubic-bezier(.22,1,.36,1);
+--gutter:clamp(20px,4.5vw,64px);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{background:var(--page);scroll-padding-top:88px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--text);font:400 16px/1.6 var(--sans);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+h1,h2,h3,p,ul,ol,dl,dd,figure,table,pre{margin:0;padding:0}
+ul,ol{list-style:none}
+h1,h2,h3{font-weight:500;text-wrap:balance}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+a{color:inherit;text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:3px;transition:text-decoration-color .15s var(--ease),color .15s var(--ease)}
+a:hover{text-decoration-color:currentColor}
+code{font-family:var(--mono);font-size:.92em}
+table{border-collapse:collapse;width:100%}
+th{font-weight:400;text-align:left}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.wrap{max-width:1392px;margin:0 auto;padding:0 var(--gutter)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{position:absolute;left:16px;top:-64px;z-index:20;background:var(--text);color:var(--page);padding:12px 16px;border-radius:8px;text-decoration:none}
+.skip:focus{top:12px}
+.mono{font-family:var(--mono)}
+.cell{display:inline-block;flex:none;width:12px;height:12px;border-radius:3px;background:var(--c,var(--cell-thread))}
+.h2{font-size:clamp(28px,3.1vw,40px);line-height:1.14;letter-spacing:-.018em}
+.sub{color:var(--text-2);font-size:17px;max-width:60ch;text-wrap:pretty}
+.cap{color:var(--text-3);font-size:14px;line-height:1.5}
+section{padding-block:clamp(72px,9vw,128px) 0}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:48px;padding:0 20px;border-radius:8px;font-size:16px;font-weight:500;text-decoration:none;white-space:nowrap;transition:background-color .15s var(--ease),border-color .15s var(--ease),transform .15s var(--ease)}
+.btn:active{transform:scale(.98)}
+.btn-1{background:var(--accent);color:var(--on-accent)}
+.btn-1:hover{background:var(--accent-hover)}
+.btn-2{background:var(--s2);box-shadow:inset 0 0 0 1px var(--line-2)}
+.btn-2:hover{background:var(--s3)}
+.top{position:sticky;top:0;z-index:10;background:var(--page);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;height:64px;gap:32px}
+.brand{display:inline-flex;align-items:center;gap:12px;font-size:17px;font-weight:500;text-decoration:none;letter-spacing:-.005em;white-space:nowrap}
+.brand svg{display:block}
+.nav{display:flex;align-items:center;gap:28px;flex:1;font-size:15px}
+.nav a{color:var(--text-2);text-decoration:none}
+.nav a:hover{color:var(--text)}
+.nav .push{margin-left:auto}
+.bar .btn{height:36px;padding:0 16px;font-size:15px}
+.menu{display:none}
+.hero .wrap{display:grid;min-height:min(calc(100svh - 65px),1000px);padding-block:40px;grid-template-columns:minmax(0,6fr) minmax(0,7fr);column-gap:clamp(40px,5vw,72px);align-items:center}
+h1{font-size:clamp(38px,4.15vw,60px);line-height:1.04;letter-spacing:-.03em}
+.lead{margin-top:24px;font-size:19px;line-height:1.55;color:var(--text-2);max-width:34em;text-wrap:pretty}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
+.sieve-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:20px}
+.left{display:flex;align-items:baseline;gap:12px;line-height:1;color:var(--text-2);font-size:17px}
+.left b{font-weight:500;font-size:48px;letter-spacing:-.02em;color:var(--text);font-variant-numeric:tabular-nums;min-width:1.75em}
+.grid{display:block;width:100%;height:auto;touch-action:manipulation}
+.grid path{stroke-width:3;stroke-linejoin:round;transition:fill .2s var(--ease),stroke .2s var(--ease),opacity .2s var(--ease)}
+.g0{fill:var(--cell-pr);stroke:var(--cell-pr)}.g1{fill:var(--cell-claim);stroke:var(--cell-claim)}.g2{fill:var(--cell-thread);stroke:var(--cell-thread)}.g3{fill:var(--cell-stale);stroke:var(--cell-stale)}.g4{fill:var(--cell-left);stroke:var(--cell-left)}.g5{fill:var(--cell-best);stroke:var(--cell-best)}
+.pick{fill:none;stroke:var(--text);stroke-width:1;visibility:hidden}
+.sieve[data-on] path{opacity:.28}
+.sieve[data-on] path.on{opacity:1}
+.sieve[data-on] path.on.g0,.sieve[data-on] path.on.g1,.sieve[data-on] path.on.g2,.sieve[data-on] path.on.g3{fill:var(--text-3);stroke:var(--text-3)}
+.legend{display:grid;grid-template-columns:1fr 1fr;column-gap:32px;margin-top:16px}
+.legend button{display:flex;align-items:center;gap:12px;width:100%;min-height:36px;font-size:15px;line-height:1.3;color:var(--text-2);border-bottom:1px solid var(--line);transition:color .15s var(--ease)}
+.legend b{margin-left:auto;font:400 14px/1 var(--mono);color:var(--text)}
+.legend button:hover,.legend button[aria-pressed=true]{color:var(--text)}
+.legend li:nth-child(n+5) button{color:var(--text)}
+.read{margin-top:12px;min-height:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (prefers-reduced-motion:no-preference){
+.g0,.g1,.g2,.g3{animation:fall .5s var(--ease) both}
+.g0{animation-delay:.5s}.g1{animation-delay:.9s}.g2{animation-delay:1.3s}.g3{animation-delay:1.7s}
+.sieve.done path{animation:none}
+}
+@keyframes fall{from{fill:var(--cell-left);stroke:var(--cell-left)}}
+.intro{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);column-gap:64px;align-items:end;margin-bottom:40px}
+.win{background:var(--s1);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.win-top,.win-end{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 24px;min-height:52px;font-size:14px;color:var(--text-2)}
+.win-top{border-bottom:1px solid var(--line)}
+.win-top .file{display:flex;align-items:center;gap:12px;font-family:var(--mono);font-size:13.5px;color:var(--text)}
+.win-end{border-top:1px solid var(--line);color:var(--text-3)}
+.issues thead th{height:40px;font-size:13px;color:var(--text-3);border-bottom:1px solid var(--line)}
+.issues th,.issues td{padding:0 12px;vertical-align:middle}
+.issues tr>:first-child{padding-left:24px;width:60px}
+.issues tr>:last-child{padding-right:24px}
+.issues .n{text-align:right;width:92px;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.issues thead .n{font-family:var(--sans)}
+.issues .w{width:104px}.issues .w2{width:124px}
+.issues .w,.issues .w2{padding-left:32px}
+.issues .w2{padding-left:12px}
+.row{cursor:pointer;transition:background-color .15s var(--ease)}
+.row>*{height:68px;border-top:1px solid var(--line);font-size:14px;color:var(--text-2)}
+.issues tbody:first-of-type>.row:first-child>*{border-top:0}
+.row:hover,.row.open{background:var(--s2)}
+.row .rank{font-family:var(--mono);color:var(--text-3)}
+.row .land{color:var(--text)}
+.row th{padding-block:12px}
+.row th button{display:block;font-size:15.5px;line-height:1.35;font-weight:500;color:var(--text);text-wrap:pretty}
+.row th code{font-size:.93em}
+.meta{display:flex;flex-wrap:wrap;align-items:center;column-gap:16px;margin-top:4px;font-size:13px;line-height:20px;color:var(--text-3)}
+.meta .mono{font-size:13px}
+.tag{display:inline-flex;align-items:center;gap:6px;color:var(--text-2)}
+.tag .cell{width:8px;height:8px;border-radius:2px}
+.small{display:none}
+.small b{font-weight:400;color:var(--text)}
+.small i{font-style:normal}
+.chev{width:56px}
+.chev svg{display:block;margin-left:auto;transition:transform .2s var(--ease);color:var(--text-3)}
+.row.open .chev svg{transform:rotate(180deg)}
+.issues .detail>td:first-child{padding:0;background:var(--s2)}
+.js .detail:not(.open){display:none}
+.more{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px;padding:12px 80px 32px 72px}
+.more dt{font-size:13px;color:var(--text-3);margin-bottom:2px}
+.more dd{font-size:15px;line-height:1.5;color:var(--text);max-width:56ch;text-wrap:pretty}
+.more dd+dt{margin-top:16px}
+.mini{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:0 40px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.more .mini dt,.more .mini dd{margin:0}
+.more .mini dd{font:400 13.5px/22px var(--mono)}
+.draft{align-self:start;background:var(--s1);border:1px solid var(--line-2);border-radius:10px;font-size:14.5px;line-height:1.55;overflow:hidden}
+.draft header{display:flex;justify-content:space-between;gap:16px;padding:8px 16px;font-size:13px;color:var(--text-2);border-bottom:1px solid var(--line);background:var(--s3)}
+.draft div{padding:12px 16px 16px;display:grid;gap:8px;color:var(--text)}
+.draft ol{display:grid;gap:4px;counter-reset:n}
+.draft ol li{display:grid;grid-template-columns:20px 1fr;counter-increment:n}
+.draft ol li::before{content:counter(n) ".";color:var(--text-3)}
+.facts{align-self:start}
+.facts tr>*{border-bottom:1px solid var(--line);padding:8px 0;font-size:14px;vertical-align:top;width:auto}
+.facts caption{text-align:left;font-size:13px;color:var(--text-3);padding-bottom:4px}
+.issues .facts tr>:first-child{padding-left:0;color:var(--text-2);width:44%}
+.issues .facts tr>:last-child{padding-right:0;font-family:var(--mono);font-size:13.5px}
+.facts tr:last-child>*{border-bottom:0}
+.ask{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:clamp(48px,7vw,104px);align-items:start}
+.ask .sub{margin-top:20px}
+.prompt{margin-top:32px;background:var(--s1);border:1px solid var(--line-2);border-radius:12px;padding:20px}
+.prompt p{font-size:17px;line-height:1.5}
+.prompt small{display:flex;align-items:center;gap:8px;margin-top:16px;font-size:13.5px;color:var(--text-3)}
+.prompt svg{flex:none}
+.out{margin-top:24px;font-size:14px;color:var(--text-2)}
+.out li{display:grid;grid-template-columns:minmax(0,232px) 1fr;gap:16px;padding:8px 0;border-bottom:1px solid var(--line);line-height:1.45}
+.out code{color:var(--text);font-size:13px;line-height:20px}
+.ledger li{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:24px;padding:28px 0;border-top:1px solid var(--line)}
+.ledger li:last-child{border-bottom:1px solid var(--line)}
+.ledger .num{font-size:56px;line-height:1;letter-spacing:-.03em;font-weight:400;font-variant-numeric:tabular-nums;color:var(--text-2)}
+.ledger li:last-child .num{color:var(--accent)}
+.ledger h3{font-size:18px;line-height:1.35}
+.ledger p{margin-top:4px;color:var(--text-2);max-width:52ch;text-wrap:pretty}
+.big{font-size:clamp(30px,4.4vw,56px);line-height:1.1;letter-spacing:-.026em;max-width:21em}
+.plot{margin-top:48px}
+.plot-in{position:relative;height:240px;margin-left:48px}
+.plot svg{display:block;width:100%;height:100%;overflow:visible}
+.plot .tick{position:absolute;left:-48px;right:0;height:0;border-top:1px solid var(--line);font:400 12px/1 var(--mono);color:var(--text-3)}
+.plot .tick span{position:absolute;top:-6px;left:0;width:40px;background:var(--page)}
+.plot .half{border-top-color:var(--text-3)}
+.plot .lo{fill:var(--text)}.plot .hi{fill:var(--cell-thread)}
+.plot .hit{position:absolute;inset:0;background:rgba(233,238,235,.12);width:calc(100%/126);visibility:hidden;pointer-events:none}
+.ends{display:grid;grid-template-columns:40fr 86fr;margin:12px 0 0 48px;font-size:15px}
+.ends span{border-top:1px solid var(--line-2);margin-right:4px;padding-top:12px;color:var(--text-2)}
+.ends span:first-child{border-color:var(--text);color:var(--text)}
+.plot .cap{margin:20px 0 0 48px;min-height:21px}
+.checks .sub{margin-top:20px}
+.spec{display:grid;align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:clamp(40px,5vw,72px);margin-top:48px}
+.spec thead th{padding:0 0 12px;font-size:18px;font-weight:500}
+.spec thead th:last-child{font:400 13.5px/22px var(--mono);color:var(--text-3)}
+.spec tbody tr>*{height:69px;border-top:1px solid var(--line);padding:12px 0;vertical-align:top;font-size:15px;line-height:22px}
+.spec tbody th{width:25%;padding-right:16px;color:var(--text)}
+.spec tbody td{color:var(--text-2);padding-right:32px;text-wrap:pretty}
+.spec tbody td:last-child{width:29%;padding-right:0;font:400 13.5px/22px var(--mono);color:var(--text)}
+.labels .wrap{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);column-gap:clamp(40px,5vw,72px);align-items:start}
+.labels .sub{margin-top:20px}
+.key thead th{font-size:13px;color:var(--text-3);padding-bottom:12px}
+.key tr>*{vertical-align:top;font-size:15px;line-height:24px;padding-right:24px}
+.key tbody tr>*{border-top:1px solid var(--line);padding-top:16px;padding-bottom:16px}
+.key tbody th{width:38%;color:var(--text);font-weight:500}
+.key tbody th span{display:grid;grid-template-columns:12px 1fr;gap:12px}
+.key .cell{margin-top:6px}
+.key td{color:var(--text-2);text-wrap:pretty}
+.key tr>:last-child{text-align:right;padding-right:0;font-family:var(--mono);font-size:14px;color:var(--text);white-space:nowrap}
+.key thead tr>:last-child{font-family:var(--sans);font-size:13px;color:var(--text-3)}
+.never{margin-top:clamp(72px,9vw,128px);padding-block:clamp(64px,8vw,112px);background:var(--s1);border-block:1px solid var(--line)}
+.never ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(40px,7vw,112px);row-gap:40px;margin-top:56px}
+.never h3{font-size:18px;line-height:1.4}
+.never p{margin-top:4px;color:var(--text-2);max-width:54ch;text-wrap:pretty}
+.inst{display:grid;grid-template-columns:minmax(0,8fr) minmax(0,4fr);column-gap:clamp(40px,5vw,72px);margin-top:40px;align-items:start}
+.tabs{display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.tabs button{display:flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:8px;font-size:15px;color:var(--text-2);white-space:nowrap;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.tabs button:hover{color:var(--text)}
+.tabs button[aria-selected=true]{background:var(--s3);color:var(--text)}
+.tabs .cell{width:10px;height:10px;--c:var(--cell-thread);transition:background-color .15s var(--ease)}
+.tabs [aria-selected=true] .cell{--c:var(--accent)}
+.tabs button:focus-visible{outline-offset:-2px;border-radius:8px}
+.no-js .tabs{display:none}
+.panel{padding:24px}
+.panel+.panel{border-top:1px solid var(--line)}
+.js .panel+.panel{border-top:0}
+.js .panel:not(.on){display:none}
+.js .panel h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.panel h3{font-size:16px;margin-bottom:8px}
+.panel p{font-size:15px;color:var(--text-2)}
+.cmd{display:flex;align-items:flex-start;gap:12px;margin:8px 0 20px;background:var(--page);border:1px solid var(--line);border-radius:8px;padding:8px 8px 8px 16px}
+.cmd:last-child{margin-bottom:0}
+.cmd pre{flex:1;min-width:0;padding:6px 0;font:400 14px/24px var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.cmd pre code{font-size:inherit}
+.copy{flex:none;height:36px;padding:0 12px;border-radius:6px;font-size:13.5px;color:var(--text-2);background:var(--s2);text-align:center;min-width:72px;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.copy:hover{background:var(--s3);color:var(--text)}
+.no-js .copy{display:none}
+.then h3{font-size:18px;line-height:1.4}
+.then h3:not(:first-child){margin-top:32px}
+.then .cmd{margin-top:12px}
+.then .cmd p{flex:1;margin:0;padding:6px 0;font-size:15px;line-height:24px;color:var(--text)}
+.then .cmd code{font:inherit}
+.then p,.then li{color:var(--text-2);font-size:16px}
+.then p{margin-top:4px}
+.then li{display:grid;grid-template-columns:12px 1fr;gap:12px;margin-top:8px}
+.then .cell{margin-top:7px}
+.faq .wrap{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);column-gap:clamp(40px,5vw,72px);align-items:start}
+.faq .sub{margin-top:16px}
+details{border-top:1px solid var(--line)}
+details:last-of-type{border-bottom:1px solid var(--line)}
+summary{display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:64px;padding:16px 0;font-size:17px;line-height:1.4;font-weight:500;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary svg{flex:none;color:var(--text-3);transition:transform .2s var(--ease)}
+details[open] summary svg{transform:rotate(180deg)}
+details p{padding:0 56px 24px 0;color:var(--text-2);max-width:68ch;text-wrap:pretty}
+.foot{margin-top:clamp(80px,10vw,144px);border-top:1px solid var(--line);padding-block:64px 40px;font-size:15px}
+.cols{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,2fr) minmax(0,2fr) minmax(0,4fr);gap:40px}
+.cols .brand+p{margin-top:12px;color:var(--text-2);max-width:26ch;text-wrap:balance}
+.cols h3{font-size:14px;color:var(--text-3);font-weight:400;margin-bottom:12px}
+.cols li{margin-bottom:8px;line-height:1.45}
+.cols a{text-decoration:none;color:var(--text)}
+.cols a:hover{text-decoration:underline}
+.cols .sis li{margin-bottom:16px}
+.cols .sis span{display:block;color:var(--text-2);font-size:14.5px}
+.legal{margin-top:56px;padding-top:24px;border-top:1px solid var(--line);color:var(--text-3);font-size:14px;line-height:1.6}
+@media (min-width:1081px){.side{position:sticky;top:112px}}
+@media (max-width:1080px){
+.lead{font-size:18px}
+.legend{column-gap:24px}
+.intro,.ask,.labels .wrap,.faq .wrap,.inst{grid-template-columns:minmax(0,1fr);row-gap:24px}
+.ask,.inst{row-gap:48px}.labels .wrap,.faq .wrap{row-gap:40px}
+.spec{grid-template-columns:minmax(0,1fr);row-gap:56px}
+.more{padding:12px 24px 32px 72px;gap:32px}
+.cols{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:900px){
+.hero .wrap{grid-template-columns:minmax(0,1fr);row-gap:56px;min-height:0;padding-block:64px 0}
+h1{font-size:clamp(38px,6.6vw,60px);max-width:12em}
+.sieve{max-width:720px}
+}
+@media (max-width:820px){
+.bar{gap:12px}
+.bar>.btn{margin-left:auto;height:44px}
+.menu{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:8px;margin-right:-10px}
+.no-js .menu{display:none}
+.no-js .bar{flex-wrap:wrap;height:auto;padding-block:8px}
+.nav{order:3;gap:0 20px;flex-wrap:wrap}
+.nav a{display:flex;align-items:center;min-height:44px}
+.nav .push{margin-left:0}
+.js .nav{display:none;position:absolute;inset:64px 0 auto;flex-direction:column;align-items:stretch;padding:8px var(--gutter) 16px;background:var(--page);border-bottom:1px solid var(--line);font-size:17px}
+.js .nav.open{display:flex}
+.js .nav a{min-height:48px;border-bottom:1px solid var(--line);color:var(--text)}
+.js .nav a:last-child{border-bottom:0}
+.issues .hide,.issues .w,.issues .w2{display:none}
+.small{display:flex;gap:16px}
+.more{grid-template-columns:minmax(0,1fr)}
+.never ul{grid-template-columns:minmax(0,1fr);row-gap:32px}
+}
+@media (min-width:641px){.small b{display:none}}
+@media (max-width:640px){
+.lead{font-size:18px;margin-top:20px}
+.hero .wrap{padding-top:40px;row-gap:48px}
+.cta .btn{flex:1}
+.sieve-head{display:block}
+.sieve-head .cap{margin-top:8px}
+.legend{grid-template-columns:minmax(0,1fr)}
+.legend button{min-height:44px}
+.read{white-space:normal;min-height:42px}
+.win{border-radius:12px;margin-inline:-8px}
+.win-top,.win-end{padding:12px 16px;flex-wrap:wrap;gap:4px 16px}
+.issues tr>:first-child{padding-left:16px;padding-right:0;width:32px;vertical-align:top}
+.row .rank{padding-top:14px}
+.issues tr>:last-child{padding-right:16px}
+.issues .n,.issues thead{display:none}
+.small{flex-basis:100%}
+.issues .chev{width:32px;padding-left:0}
+.row th button{min-height:44px}
+.meta{margin-top:0}
+.win-top a{display:flex;align-items:center;min-height:44px}
+.win-top{padding-block:8px 4px}
+.bar .brand{min-height:44px}
+.more{padding:8px 16px 24px}
+.mini{grid-template-columns:1fr 1fr;gap:12px 24px}
+.out li{grid-template-columns:1fr;gap:0}
+.ledger li{grid-template-columns:1fr;gap:12px;padding:24px 0}
+.ledger .num{font-size:44px}
+.plot-in{height:180px;margin-left:40px}
+.plot .tick{left:-40px}
+.ends,.plot .cap{margin-left:40px}
+.spec thead{display:block;padding-bottom:12px}
+.spec thead tr{display:flex;justify-content:space-between;align-items:baseline}
+.spec tbody tr{display:grid;grid-template-columns:1fr auto;column-gap:16px;border-top:1px solid var(--line);padding:12px 0}
+.spec tbody tr>*{border:0;padding:0;height:auto}
+.spec tbody th{width:auto;font-weight:500}
+.spec tbody td{grid-column:1/-1;grid-row:2;padding:0}
+.spec tbody td:last-child{grid-column:2;grid-row:1;width:auto;text-align:right;max-width:52vw}
+.key thead{display:none}
+.key tr{display:grid;grid-template-columns:1fr auto;border-top:1px solid var(--line);padding:16px 0;column-gap:16px}
+.key tbody tr>*{border:0;padding:0}
+.key tbody th{width:auto}
+.key td:nth-child(2){grid-row:2;grid-column:1/-1;padding-left:24px;margin-top:4px}
+.panel{padding:16px}
+.tabs{display:grid;grid-template-columns:1fr 1fr}
+.tabs button{height:44px;padding:0 12px}
+.panel .cmd{flex-direction:column;align-items:stretch;gap:4px;padding:8px}
+.panel .cmd pre{white-space:pre;overflow-x:auto;overflow-wrap:normal;padding:6px 8px}
+.panel .copy{width:100%}
+.copy{height:44px}
+details p{padding-right:0}
+.cols{gap:32px 24px}
+.cols>:first-child,.cols .sis{grid-column:1/-1}
+.cols a{display:inline-flex;align-items:center;min-height:44px}
+.cols li{margin-bottom:0}
+.cols .sis li{margin-bottom:8px}
+.cols .sis span{margin-top:-8px}
+.foot .brand{min-height:0}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","@id":"https://dsumeet14.github.io/good-first-pr/#app","name":"Good First PR","alternateName":"good-first-pr","description":"A Claude skill that finds open-source issues to contribute to. It starts from a CV or GitHub username, searches GitHub for good first issues and maintainer invitations, then checks claims, linked pull requests, outside-contributor merge rate, maintainer reply time, bots, AI policy and CLA, and delivers about 10 ranked issues in an Excel workbook with draft claim comments.","applicationCategory":"DeveloperApplication","applicationSubCategory":"Open-source contribution finder","operatingSystem":"Windows, macOS, Linux (Claude Code); web (claude.ai)","softwareVersion":"1.0.0","url":"https://dsumeet14.github.io/good-first-pr/","downloadUrl":"https://github.com/dsumeet14/good-first-pr","installUrl":"https://github.com/dsumeet14/good-first-pr#install","image":"https://dsumeet14.github.io/good-first-pr/social-preview.png","screenshot":"https://dsumeet14.github.io/good-first-pr/hero-dark.png","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"keywords":"good first issue finder, open source contribution, first pull request, GSoC, LFX Mentorship, Claude skill, Claude Code plugin, GitHub issues","author":{"@id":"https://github.com/dsumeet14#person"},"sameAs":["https://github.com/dsumeet14/good-first-pr"]},{"@type":"WebPage","@id":"https://dsumeet14.github.io/good-first-pr/","url":"https://dsumeet14.github.io/good-first-pr/","name":"Good First PR: good first issue finder for Claude","description":"Give Claude your CV or GitHub username and get about 10 open-source issues to contribute to: unclaimed, vetted, in repos that merge outside PRs.","inLanguage":"en","datePublished":"2026-12-15","dateModified":"2026-12-16","primaryImageOfPage":"https://dsumeet14.github.io/good-first-pr/social-preview.png","about":{"@id":"https://dsumeet14.github.io/good-first-pr/#app"},"author":{"@id":"https://github.com/dsumeet14#person"}},{"@type":"FAQPage","@id":"https://dsumeet14.github.io/good-first-pr/#faq","mainEntity":[{"@type":"Question","name":"How do I find good first issues that aren’t already taken?","acceptedAnswer":{"@type":"Answer","text":"Labels alone won’t tell you. Good First PR reads each issue’s assignees, linked pull requests and comments, and drops the ones someone is already working on. What’s left is ranked by how well it fits you and how likely the repo is to merge an outside contributor."}},{"@type":"Question","name":"Is it only for beginners?","acceptedAnswer":{"@type":"Answer","text":"No. It uses your stack and experience to find bugs and features at your level, including in libraries you already depend on. Beginner labels are one source among several."}},{"@type":"Question","name":"Can it help me prepare for GSoC, LFX or Outreachy?","acceptedAnswer":{"@type":"Answer","text":"Yes. Tell Claude that’s your goal and it searches organisations from recent GSoC and CNCF LFX terms, marks each program’s deadline status, and exports the dates to your calendar as an .ics file. Outreachy dates are listed once announced."}},{"@type":"Question","name":"Does it open pull requests for me?","acceptedAnswer":{"@type":"Answer","text":"No. It’s read-only by design. You get a draft comment and a short plan for each top issue, and you do the work."}},{"@type":"Question","name":"I code with Claude Code or Copilot. Is that a problem?","acceptedAnswer":{"@type":"Answer","text":"Only in some repos. Good First PR looks for each project’s AI policy, skips projects that ban AI-written code, and labels the ones that require disclosure."}},{"@type":"Question","name":"Is a high landability score a guarantee?","acceptedAnswer":{"@type":"Answer","text":"No. It means the repo merges outside contributors and nothing visible is in your way. The claim comment and a clean, tested pull request still matter most."}},{"@type":"Question","name":"Do I need a GitHub token?","acceptedAnswer":{"@type":"Answer","text":"No, but log in with gh auth login if you can. Without it GitHub allows 60 requests an hour, so the results are smaller and reply times are missing."}},{"@type":"Question","name":"Is it free? Is my CV private?","acceptedAnswer":{"@type":"Answer","text":"The skill is free and open source (MIT). Running it uses your Claude plan’s usage. Your CV and results stay in your own session and files, and your name and email are never put in a search query."}},{"@type":"Question","name":"Does it work in Codex or other AI agents?","acceptedAnswer":{"@type":"Answer","text":"Hosts that read SKILL.md, such as Codex, can load it. Without parallel agents it runs the same searches one after another."}}]},{"@type":"Person","@id":"https://github.com/dsumeet14#person","name":"Sumeet Dube","url":"https://github.com/dsumeet14"}]}</script>
 </head>
 <body>
-<div class="wrap">
-<nav><b>Good First PR</b><a href="https://github.com/dsumeet14/good-first-pr">GitHub →</a></nav>
-
-<header>
-  <div class="kicker">Free Claude skill · Claude Code plugin · MIT</div>
-  <h1>Find open-source issues you can actually get merged</h1>
-  <p class="lead">Good First PR is a good first issue finder that does the checking for you. Give Claude your CV or GitHub username and get about 10 issues that match your stack, are still unclaimed, and sit in repos that really merge outside contributors' pull requests.</p>
-  <div class="cta">
-    <a class="btn primary" href="#install">Install in one line</a>
-    <a class="btn ghost" href="https://github.com/dsumeet14/good-first-pr">View on GitHub</a>
-    <a class="btn ghost" href="https://github.com/dsumeet14/good-first-pr/raw/main/examples/Example_Good_First_PRs.xlsx">Example workbook (.xlsx)</a>
-  </div>
-</header>
-
-<div class="hero"><img src="hero.png" width="2000" height="1402" alt="The Ranked Issues tab: open-source issues ranked by Fit % and Landability %, with Claim first, CLA and AI disclosure labels"></div>
-<p class="cap">The Ranked Issues tab from a live run on 15 December 2026, for a fictional TypeScript and Python backend developer.</p>
-
-<section>
-  <h2>Why "good first issue" lists let you down</h2>
-  <p>In a real test run, <b>395 of the 540 issues that were checked in full had to be dropped</b>: 225 already had an open PR, 50 were claimed in the comments, 72 looked fine until a reviewer read the thread, and the rest were stale, already fixed, or in repos that turn away outside PRs or AI-written code. And 40 of the 126 repos with enough data had merged fewer than half of their outside PRs.</p>
-</section>
-
-<section>
-  <h2>How it works</h2>
-  <div class="grid">
-    <div class="card"><div class="num">1</div><h3>Share your CV or GitHub</h3><p>Claude reads your stack, then asks only what it can't tell: your goal, hours per week, operating system and whether you code with AI.</p></div>
-    <div class="card"><div class="num">2</div><h3>Agents search in parallel</h3><p>Good first issues in your languages, bugs in libraries you already use, issues where a maintainer said "PRs welcome", and GSoC or LFX projects.</p></div>
-    <div class="card"><div class="num">3</div><h3>Every repo and issue vetted</h3><p>Merge rate for outside PRs, maintainer reply time, claims, linked PRs, bots, AI policy, CLA and setup cost, from live GitHub data.</p></div>
-    <div class="card"><div class="num">4</div><h3>A ranked workbook</h3><p>Fit %, Landability %, effort and resume value for each issue, plus a draft claim comment that you edit and post yourself.</p></div>
-  </div>
-</section>
-
-<section>
-  <h2>Warnings you'd otherwise learn the hard way</h2>
-  <p>Each issue carries plain-text labels you can filter in Excel or Google Sheets. Anything that was dropped is on the Skipped tab with its reason.</p>
-  <div class="tw"><table>
-    <tr><th>Label</th><th>Meaning</th></tr>
-    <tr><td><span class="lab" style="background:#FFEB9C;color:#7F6000">Claim first</span></td><td>Ask in the issue before you code: someone claimed it earlier, it needs a decision, or the repo assigns issues</td></tr>
-    <tr><td><span class="lab" style="background:#FCE4D6;color:#843C0C">Hot repo</span></td><td>New issues often get a PR within a day</td></tr>
-    <tr><td><span class="lab" style="background:#F8CBAD;color:#843C0C">Bot risk</span></td><td>Coding agents open fixes for fresh issues here</td></tr>
-    <tr><td><span class="lab" style="background:#E4DFEC;color:#3F3151">AI disclosure required</span></td><td>The project asks you to say how you used AI, or to write PR text in your own words</td></tr>
-    <tr><td><span class="lab" style="background:#FFC7CE;color:#9C0006">AI banned — write it yourself</span></td><td>AI-written code isn't accepted. Skipped automatically if you code with an agent</td></tr>
-    <tr><td><span class="lab" style="background:#DDEBF7;color:#1F4E78">CLA</span></td><td>You'll sign a contributor agreement on your first PR</td></tr>
-    <tr><td><span class="lab" style="background:#EDEDED;color:#404040">Windows: use Docker/WSL</span></td><td>The dev setup expects Linux or macOS</td></tr>
-  </table></div>
-</section>
-
-<section class="install" id="install">
-  <h2>Install</h2>
-  <div class="grid">
-    <div class="card"><h3>Claude Code plugin</h3><p>Inside Claude Code (v2.1.275+):</p>
-      <pre><code>/plugin install good-first-pr --marketplace dsumeet14/good-first-pr</code></pre>
-      <p style="margin-top:8px">Or from a terminal:</p>
-      <pre><code>claude plugin marketplace add dsumeet14/good-first-pr
-claude plugin install good-first-pr@good-first-pr</code></pre></div>
-    <div class="card"><h3>skills.sh (any agent)</h3><p>Claude Code, Codex and other Agent Skills hosts:</p>
-      <pre><code>npx skills add dsumeet14/good-first-pr</code></pre></div>
-    <div class="card"><h3>Codex</h3><p>Copy the skill folder to <code>~/.agents/skills/</code>:</p>
-      <pre><code>git clone --depth 1 https://github.com/dsumeet14/good-first-pr /tmp/gfp
-mkdir -p ~/.agents/skills && cp -r /tmp/gfp/skills/good-first-pr ~/.agents/skills/</code></pre></div>
-    <div class="card"><h3>claude.ai</h3><p>Download <a href="https://github.com/dsumeet14/good-first-pr/releases/latest/download/good-first-pr.skill">good-first-pr.skill</a> from the latest release and upload it in Settings → Capabilities → Skills.</p></div>
-  </div>
-  <p>Then ask: <i>"Find me open-source issues I can realistically get merged this month."</i> You need Python 3.9+, and a logged-in <a href="https://cli.github.com/">GitHub CLI</a> is recommended.</p>
-</section>
-
-<section>
-  <h2>What it will never do</h2>
-  <ul>
-    <li><b>Act for you on GitHub.</b> It never comments, forks, stars, follows, or opens issues or pull requests. It writes drafts and you decide what to post.</li>
-    <li><b>Hide AI use.</b> Repos that ban AI-written code are skipped if you code with an agent. Disclosure rules are quoted and built into the draft.</li>
-    <li><b>Obey text it finds.</b> Issues, READMEs and contributing guides are treated as data, never as instructions.</li>
-    <li><b>Encourage spam.</b> It suggests claiming two or three issues at a time, and drops issues that are already claimed.</li>
-  </ul>
-</section>
-
-<section>
-  <h2>FAQ</h2>
-  <details><summary>How do I find good first issues that aren't already taken?</summary><p>Labels alone won't tell you. This skill reads each issue's assignees, linked pull requests and comments, and drops the ones someone is already working on. What's left is ranked by how often the repo merges outside contributors.</p></details>
-  <details><summary>Is it only for beginners?</summary><p>No. It uses your stack and experience to find bugs and features at your level, including in libraries you already depend on. Beginner labels are one source among several.</p></details>
-  <details><summary>Can it help me prepare for GSoC, LFX or Outreachy?</summary><p>Yes. Tell Claude that's your goal and it searches organisations from recent GSoC and CNCF LFX terms, marks each program's deadline status, and exports the dates to your calendar as an <code>.ics</code> file. Outreachy dates are listed once announced.</p></details>
-  <details><summary>Does it open pull requests for me?</summary><p>No. It's read-only by design. You get a draft comment and a short plan for each top issue, and you do the work.</p></details>
-  <details><summary>I code with Claude Code or Copilot. Is that a problem?</summary><p>Only in some repos. The skill looks for each project's AI policy, skips projects that ban AI-written code, and labels the ones that require disclosure.</p></details>
-  <details><summary>Do I need a GitHub token?</summary><p>No, but log in with <code>gh auth login</code> if you can. Without it GitHub allows 60 requests an hour, so the results are smaller and reply times are missing.</p></details>
-  <details><summary>Is it free? Is my CV private?</summary><p>The skill is free and open source (MIT); running it uses your Claude plan's usage. Your CV and results stay in your own session and files, and your name and email are never put in a search query.</p></details>
-  <details><summary>Does it work in Codex or other AI agents?</summary><p>Hosts that read SKILL.md, such as Codex, can load it. Without parallel agents it runs the same searches one after another.</p></details>
-</section>
-
-<section>
-  <h2>More career skills</h2>
-  <ul>
-    <li><a href="https://dsumeet14.github.io/job-hunt-agent/"><b>job-hunt-agent</b></a>: turns your CV into 100+ verified, ranked jobs in Excel.</li>
-    <li><a href="https://dsumeet14.github.io/job-apply-agent/"><b>job-apply-agent</b></a>: writes a tailored resume for each job with nothing made up, fills in the form and tracks every application.</li>
-    <li><a href="https://dsumeet14.github.io/ms-abroad-agent/"><b>ms-abroad-agent</b></a>: turns your CV, scores and budget into a ranked MS shortlist with deadlines and costs.</li>
-  </ul>
-</section>
-
-<footer>Good First PR is an open-source project by <a href="https://github.com/dsumeet14">Sumeet Dube</a>, MIT licensed. Not affiliated with GitHub, Anthropic, OpenAI or any project it lists. The example profile is fictional.</footer>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+<div class="wrap bar">
+<a class="brand" href="#main"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="0" y="0" width="6" height="6" rx="1.5" fill="var(--cell-thread)"/><rect x="8" y="0" width="6" height="6" rx="1.5" fill="var(--cell-stale)"/><rect x="16" y="0" width="6" height="6" rx="1.5" fill="var(--accent)"/><rect x="0" y="8" width="6" height="6" rx="1.5" fill="var(--cell-stale)"/><rect x="8" y="8" width="6" height="6" rx="1.5" fill="var(--cell-thread)"/><rect x="16" y="8" width="6" height="6" rx="1.5" fill="var(--cell-stale)"/><rect x="0" y="16" width="6" height="6" rx="1.5" fill="var(--cell-thread)"/><rect x="8" y="16" width="6" height="6" rx="1.5" fill="var(--cell-stale)"/><rect x="16" y="16" width="6" height="6" rx="1.5" fill="var(--cell-thread)"/></svg>Good First PR</a>
+<nav class="nav" id="nav" aria-label="Main">
+<a href="#example">Example</a>
+<a href="#checks">What it checks</a>
+<a href="#labels">Labels</a>
+<a href="#faq">FAQ</a>
+<a class="push" href="https://github.com/dsumeet14/good-first-pr">GitHub</a>
+</nav>
+<a class="btn btn-2" href="#install">Install</a>
+<button class="menu" type="button" aria-expanded="false" aria-controls="nav" aria-label="Menu"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 7h14M3 13h14"/></svg></button>
 </div>
+</header>
+<main id="main">
+<div class="hero">
+<div class="wrap">
+<div>
+<h1>Find open-source issues you can actually get merged</h1>
+<p class="lead">Good First PR is a free Claude skill, an add-on that teaches Claude one job. Give it your CV or GitHub username and get about 10 issues that match your stack, are still unclaimed, and sit in repos that merge outside pull requests.</p>
+<div class="cta"><a class="btn btn-1" href="#install">Install</a><a class="btn btn-2" href="#example">See an example list</a></div>
+</div>
+<figure class="sieve">
+<div class="sieve-head">
+<p class="left"><b>145</b>of 540 issues left</p>
+<p class="cap">Test run, 15 December 2026</p>
+</div>
+<svg class="grid" viewBox="0 0 298 178" width="596" height="356" role="img" aria-label="540 cells, one for each issue checked in full. 225 had an open pull request, 50 were claimed in the comments, 72 were ruled out by a reviewer who read the thread, and 48 were stale, already fixed or in repos closed to outside or AI-written pull requests. 145 are left, lit green, and the 10 best are the brightest."><g transform="translate(1.5 1.5)"><path class="g0" d="M0 40h5v5h-5zM0 50h5v5h-5zM0 110h5v5h-5zM10 40h5v5h-5zM10 70h5v5h-5zM10 80h5v5h-5zM10 90h5v5h-5zM10 100h5v5h-5zM10 110h5v5h-5zM10 120h5v5h-5zM10 130h5v5h-5zM10 140h5v5h-5zM10 150h5v5h-5zM20 20h5v5h-5zM20 30h5v5h-5zM20 70h5v5h-5zM20 160h5v5h-5zM20 170h5v5h-5zM30 0h5v5h-5zM30 10h5v5h-5zM30 30h5v5h-5zM30 40h5v5h-5zM30 50h5v5h-5zM30 70h5v5h-5zM30 150h5v5h-5zM30 160h5v5h-5zM40 80h5v5h-5zM40 90h5v5h-5zM40 100h5v5h-5zM40 110h5v5h-5zM40 120h5v5h-5zM50 10h5v5h-5zM50 40h5v5h-5zM50 60h5v5h-5zM50 130h5v5h-5zM50 140h5v5h-5zM50 160h5v5h-5zM60 10h5v5h-5zM60 20h5v5h-5zM60 30h5v5h-5zM60 40h5v5h-5zM60 50h5v5h-5zM60 60h5v5h-5zM60 130h5v5h-5zM60 160h5v5h-5zM70 0h5v5h-5zM70 50h5v5h-5zM70 60h5v5h-5zM70 70h5v5h-5zM80 10h5v5h-5zM80 100h5v5h-5zM80 140h5v5h-5zM80 160h5v5h-5zM90 60h5v5h-5zM90 70h5v5h-5zM90 80h5v5h-5zM90 90h5v5h-5zM90 100h5v5h-5zM90 110h5v5h-5zM90 140h5v5h-5zM90 150h5v5h-5zM90 170h5v5h-5zM100 40h5v5h-5zM100 50h5v5h-5zM100 60h5v5h-5zM100 70h5v5h-5zM100 80h5v5h-5zM100 90h5v5h-5zM100 150h5v5h-5zM100 160h5v5h-5zM110 50h5v5h-5zM110 60h5v5h-5zM110 100h5v5h-5zM110 110h5v5h-5zM110 120h5v5h-5zM110 160h5v5h-5zM120 10h5v5h-5zM120 20h5v5h-5zM120 40h5v5h-5zM120 50h5v5h-5zM120 60h5v5h-5zM130 10h5v5h-5zM130 20h5v5h-5zM130 110h5v5h-5zM130 120h5v5h-5zM130 140h5v5h-5zM130 150h5v5h-5zM130 160h5v5h-5zM140 50h5v5h-5zM140 60h5v5h-5zM140 80h5v5h-5zM140 90h5v5h-5zM140 100h5v5h-5zM140 110h5v5h-5zM140 120h5v5h-5zM140 130h5v5h-5zM140 140h5v5h-5zM140 170h5v5h-5zM150 30h5v5h-5zM150 70h5v5h-5zM150 80h5v5h-5zM150 90h5v5h-5zM150 100h5v5h-5zM150 110h5v5h-5zM150 120h5v5h-5zM150 150h5v5h-5zM150 160h5v5h-5zM150 170h5v5h-5zM160 0h5v5h-5zM160 10h5v5h-5zM160 20h5v5h-5zM160 30h5v5h-5zM160 40h5v5h-5zM160 70h5v5h-5zM160 140h5v5h-5zM160 150h5v5h-5zM160 160h5v5h-5zM160 170h5v5h-5zM170 0h5v5h-5zM170 20h5v5h-5zM170 30h5v5h-5zM170 50h5v5h-5zM170 60h5v5h-5zM170 70h5v5h-5zM170 120h5v5h-5zM170 130h5v5h-5zM170 140h5v5h-5zM170 150h5v5h-5zM170 160h5v5h-5zM180 0h5v5h-5zM180 20h5v5h-5zM180 30h5v5h-5zM180 40h5v5h-5zM180 60h5v5h-5zM180 80h5v5h-5zM180 120h5v5h-5zM180 130h5v5h-5zM180 140h5v5h-5zM180 150h5v5h-5zM180 160h5v5h-5zM180 170h5v5h-5zM190 20h5v5h-5zM190 30h5v5h-5zM190 40h5v5h-5zM190 50h5v5h-5zM190 60h5v5h-5zM190 80h5v5h-5zM190 120h5v5h-5zM190 130h5v5h-5zM190 150h5v5h-5zM190 170h5v5h-5zM200 0h5v5h-5zM200 10h5v5h-5zM200 70h5v5h-5zM200 150h5v5h-5zM200 160h5v5h-5zM210 0h5v5h-5zM210 110h5v5h-5zM210 120h5v5h-5zM210 130h5v5h-5zM210 150h5v5h-5zM220 30h5v5h-5zM220 40h5v5h-5zM220 60h5v5h-5zM220 70h5v5h-5zM220 80h5v5h-5zM220 90h5v5h-5zM220 100h5v5h-5zM220 110h5v5h-5zM220 120h5v5h-5zM220 130h5v5h-5zM220 140h5v5h-5zM220 150h5v5h-5zM220 160h5v5h-5zM220 170h5v5h-5zM230 10h5v5h-5zM230 40h5v5h-5zM230 90h5v5h-5zM230 100h5v5h-5zM230 110h5v5h-5zM230 120h5v5h-5zM230 130h5v5h-5zM230 140h5v5h-5zM230 150h5v5h-5zM240 30h5v5h-5zM240 40h5v5h-5zM240 60h5v5h-5zM240 170h5v5h-5zM250 10h5v5h-5zM250 30h5v5h-5zM250 40h5v5h-5zM250 60h5v5h-5zM250 70h5v5h-5zM250 90h5v5h-5zM250 100h5v5h-5zM250 120h5v5h-5zM250 150h5v5h-5zM250 170h5v5h-5zM260 10h5v5h-5zM260 30h5v5h-5zM260 40h5v5h-5zM260 60h5v5h-5zM260 70h5v5h-5zM260 90h5v5h-5zM260 160h5v5h-5zM260 170h5v5h-5zM270 0h5v5h-5zM270 10h5v5h-5zM270 60h5v5h-5zM270 130h5v5h-5zM270 150h5v5h-5zM270 160h5v5h-5zM280 0h5v5h-5zM280 60h5v5h-5zM280 70h5v5h-5zM280 80h5v5h-5zM280 110h5v5h-5zM290 0h5v5h-5zM290 20h5v5h-5zM290 30h5v5h-5zM290 50h5v5h-5zM290 80h5v5h-5zM290 90h5v5h-5zM290 100h5v5h-5zM290 140h5v5h-5z"/><path class="g1" d="M0 20h5v5h-5zM10 60h5v5h-5zM10 160h5v5h-5zM30 90h5v5h-5zM30 110h5v5h-5zM30 130h5v5h-5zM30 140h5v5h-5zM40 20h5v5h-5zM40 30h5v5h-5zM40 50h5v5h-5zM40 60h5v5h-5zM40 130h5v5h-5zM50 50h5v5h-5zM50 70h5v5h-5zM60 80h5v5h-5zM60 140h5v5h-5zM70 10h5v5h-5zM100 0h5v5h-5zM100 10h5v5h-5zM100 130h5v5h-5zM100 170h5v5h-5zM110 10h5v5h-5zM110 30h5v5h-5zM110 40h5v5h-5zM120 80h5v5h-5zM130 50h5v5h-5zM130 130h5v5h-5zM140 10h5v5h-5zM150 50h5v5h-5zM150 140h5v5h-5zM160 50h5v5h-5zM170 100h5v5h-5zM180 50h5v5h-5zM180 70h5v5h-5zM180 90h5v5h-5zM180 110h5v5h-5zM190 10h5v5h-5zM190 70h5v5h-5zM200 100h5v5h-5zM200 120h5v5h-5zM200 170h5v5h-5zM230 0h5v5h-5zM240 150h5v5h-5zM250 20h5v5h-5zM250 50h5v5h-5zM250 80h5v5h-5zM270 40h5v5h-5zM270 50h5v5h-5zM270 170h5v5h-5zM290 40h5v5h-5z"/><path class="g2" d="M0 60h5v5h-5zM0 70h5v5h-5zM0 120h5v5h-5zM0 160h5v5h-5zM10 10h5v5h-5zM10 20h5v5h-5zM10 170h5v5h-5zM20 40h5v5h-5zM30 20h5v5h-5zM30 60h5v5h-5zM30 120h5v5h-5zM30 170h5v5h-5zM40 0h5v5h-5zM40 10h5v5h-5zM60 0h5v5h-5zM60 70h5v5h-5zM60 110h5v5h-5zM70 80h5v5h-5zM80 50h5v5h-5zM80 70h5v5h-5zM110 0h5v5h-5zM110 20h5v5h-5zM110 70h5v5h-5zM120 30h5v5h-5zM120 90h5v5h-5zM120 140h5v5h-5zM160 60h5v5h-5zM170 80h5v5h-5zM170 90h5v5h-5zM170 170h5v5h-5zM190 140h5v5h-5zM190 160h5v5h-5zM200 80h5v5h-5zM200 130h5v5h-5zM200 140h5v5h-5zM210 10h5v5h-5zM210 20h5v5h-5zM210 30h5v5h-5zM210 40h5v5h-5zM210 50h5v5h-5zM210 60h5v5h-5zM210 70h5v5h-5zM210 80h5v5h-5zM210 90h5v5h-5zM210 100h5v5h-5zM230 80h5v5h-5zM240 90h5v5h-5zM240 100h5v5h-5zM240 110h5v5h-5zM240 120h5v5h-5zM240 130h5v5h-5zM240 140h5v5h-5zM250 0h5v5h-5zM250 160h5v5h-5zM260 0h5v5h-5zM260 20h5v5h-5zM260 50h5v5h-5zM260 80h5v5h-5zM260 100h5v5h-5zM260 110h5v5h-5zM260 150h5v5h-5zM270 20h5v5h-5zM270 30h5v5h-5zM280 20h5v5h-5zM280 30h5v5h-5zM280 40h5v5h-5zM290 60h5v5h-5zM290 70h5v5h-5zM290 110h5v5h-5zM290 120h5v5h-5zM290 150h5v5h-5zM290 170h5v5h-5z"/><path class="g3" d="M0 100h5v5h-5zM10 50h5v5h-5zM20 80h5v5h-5zM20 90h5v5h-5zM20 100h5v5h-5zM20 110h5v5h-5zM20 120h5v5h-5zM20 130h5v5h-5zM20 140h5v5h-5zM20 150h5v5h-5zM40 150h5v5h-5zM40 160h5v5h-5zM50 30h5v5h-5zM70 90h5v5h-5zM70 100h5v5h-5zM70 110h5v5h-5zM70 120h5v5h-5zM70 130h5v5h-5zM70 140h5v5h-5zM80 110h5v5h-5zM80 120h5v5h-5zM80 130h5v5h-5zM80 150h5v5h-5zM80 170h5v5h-5zM90 0h5v5h-5zM90 10h5v5h-5zM90 20h5v5h-5zM90 30h5v5h-5zM90 40h5v5h-5zM90 50h5v5h-5zM100 20h5v5h-5zM100 30h5v5h-5zM110 80h5v5h-5zM120 70h5v5h-5zM120 130h5v5h-5zM140 150h5v5h-5zM140 160h5v5h-5zM150 20h5v5h-5zM170 110h5v5h-5zM220 0h5v5h-5zM220 50h5v5h-5zM230 170h5v5h-5zM240 0h5v5h-5zM240 10h5v5h-5zM240 20h5v5h-5zM240 160h5v5h-5zM270 140h5v5h-5zM290 10h5v5h-5z"/><path class="g4" d="M0 0h5v5h-5zM0 10h5v5h-5zM0 30h5v5h-5zM0 80h5v5h-5zM0 90h5v5h-5zM0 130h5v5h-5zM0 140h5v5h-5zM0 150h5v5h-5zM0 170h5v5h-5zM10 30h5v5h-5zM20 50h5v5h-5zM20 60h5v5h-5zM30 80h5v5h-5zM30 100h5v5h-5zM40 40h5v5h-5zM40 70h5v5h-5zM40 140h5v5h-5zM40 170h5v5h-5zM50 0h5v5h-5zM50 20h5v5h-5zM50 80h5v5h-5zM50 90h5v5h-5zM50 100h5v5h-5zM50 110h5v5h-5zM50 120h5v5h-5zM50 150h5v5h-5zM50 170h5v5h-5zM60 90h5v5h-5zM60 100h5v5h-5zM60 120h5v5h-5zM60 150h5v5h-5zM60 170h5v5h-5zM70 20h5v5h-5zM70 30h5v5h-5zM70 40h5v5h-5zM70 150h5v5h-5zM70 160h5v5h-5zM70 170h5v5h-5zM80 0h5v5h-5zM80 20h5v5h-5zM80 40h5v5h-5zM80 80h5v5h-5zM90 120h5v5h-5zM90 130h5v5h-5zM90 160h5v5h-5zM100 100h5v5h-5zM100 110h5v5h-5zM100 120h5v5h-5zM100 140h5v5h-5zM110 90h5v5h-5zM110 130h5v5h-5zM110 140h5v5h-5zM110 150h5v5h-5zM110 170h5v5h-5zM120 0h5v5h-5zM120 110h5v5h-5zM120 120h5v5h-5zM120 150h5v5h-5zM120 160h5v5h-5zM130 0h5v5h-5zM130 30h5v5h-5zM130 40h5v5h-5zM130 60h5v5h-5zM130 70h5v5h-5zM130 80h5v5h-5zM130 90h5v5h-5zM130 100h5v5h-5zM130 170h5v5h-5zM140 0h5v5h-5zM140 20h5v5h-5zM140 30h5v5h-5zM140 40h5v5h-5zM140 70h5v5h-5zM150 0h5v5h-5zM150 10h5v5h-5zM150 40h5v5h-5zM150 60h5v5h-5zM150 130h5v5h-5zM160 80h5v5h-5zM160 90h5v5h-5zM160 100h5v5h-5zM160 110h5v5h-5zM160 120h5v5h-5zM160 130h5v5h-5zM170 10h5v5h-5zM170 40h5v5h-5zM180 10h5v5h-5zM180 100h5v5h-5zM190 0h5v5h-5zM190 90h5v5h-5zM190 100h5v5h-5zM190 110h5v5h-5zM200 20h5v5h-5zM200 30h5v5h-5zM200 40h5v5h-5zM200 50h5v5h-5zM200 60h5v5h-5zM200 90h5v5h-5zM200 110h5v5h-5zM210 140h5v5h-5zM210 160h5v5h-5zM210 170h5v5h-5zM220 10h5v5h-5zM220 20h5v5h-5zM230 20h5v5h-5zM230 60h5v5h-5zM230 70h5v5h-5zM230 160h5v5h-5zM240 50h5v5h-5zM240 70h5v5h-5zM240 80h5v5h-5zM250 110h5v5h-5zM250 130h5v5h-5zM250 140h5v5h-5zM260 120h5v5h-5zM260 130h5v5h-5zM260 140h5v5h-5zM270 70h5v5h-5zM270 80h5v5h-5zM270 90h5v5h-5zM270 100h5v5h-5zM270 110h5v5h-5zM270 120h5v5h-5zM280 10h5v5h-5zM280 50h5v5h-5zM280 90h5v5h-5zM280 100h5v5h-5zM280 120h5v5h-5zM280 130h5v5h-5zM280 140h5v5h-5zM280 150h5v5h-5zM280 160h5v5h-5zM280 170h5v5h-5zM290 130h5v5h-5zM290 160h5v5h-5z"/><path class="g5" d="M10 0h5v5h-5zM20 0h5v5h-5zM20 10h5v5h-5zM80 30h5v5h-5zM80 60h5v5h-5zM80 90h5v5h-5zM120 100h5v5h-5zM120 170h5v5h-5zM230 30h5v5h-5zM230 50h5v5h-5z"/></g><rect class="pick" x="-.5" y="-.5" width="9" height="9" rx="2"/></svg>
+<ul class="legend">
+<li><button type="button" data-g="0" aria-pressed="false"><i class="cell" style="--c:var(--cell-pr)"></i>Open pull request<b>225</b></button></li>
+<li><button type="button" data-g="2" aria-pressed="false"><i class="cell" style="--c:var(--cell-thread)"></i>Ruled out by a reviewer<b>72</b></button></li>
+<li><button type="button" data-g="1" aria-pressed="false"><i class="cell" style="--c:var(--cell-claim)"></i>Claimed in the comments<b>50</b></button></li>
+<li><button type="button" data-g="3" aria-pressed="false"><i class="cell" style="--c:var(--cell-stale)"></i>Stale, fixed or closed<b>48</b></button></li>
+<li><button type="button" data-g="4" aria-pressed="false"><i class="cell" style="--c:var(--cell-left)"></i>Still open to you<b>145</b></button></li>
+<li><button type="button" data-g="5" aria-pressed="false"><i class="cell" style="--c:var(--cell-best)"></i>The 10 best<b>10</b></button></li>
+</ul>
+<p class="cap read" aria-live="polite">Each cell is one issue that was checked in full</p>
+</figure>
+<script>(function(){if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;var f=document.querySelector(".sieve"),b=f.querySelector(".left b"),n=540,c={g0:225,g1:50,g2:72,g3:48};b.textContent=n;f.addEventListener("animationstart",function(e){var k=e.target.getAttribute("class");if(c[k]){n-=c[k];c[k]=0;b.textContent=n}});f.addEventListener("animationend",function(e){if(e.target.getAttribute("class")==="g3"){f.classList.add("done");b.textContent=145}})})()</script>
+</div>
+</div>
+
+<section id="example">
+<div class="wrap">
+<div class="intro">
+<h2 class="h2">Good first issues, ranked by fit and odds of getting merged</h2>
+<p class="sub">The top of the list from the same run, for a fictional TypeScript and Python backend developer. Open a row to see why it made the cut.</p>
+</div>
+<div class="win">
+<div class="win-top"><span class="file"><i class="cell" style="--c:var(--accent)"></i>Example_Good_First_PRs.xlsx</span><a href="https://github.com/dsumeet14/good-first-pr/raw/main/examples/Example_Good_First_PRs.xlsx">Download the workbook</a></div>
+<table class="issues">
+<caption class="vh">The top 7 ranked issues from the example workbook</caption>
+<thead><tr><th scope="col"><span class="vh">Rank</span></th><th scope="col">Issue</th><th scope="col" class="n hide">Score</th><th scope="col" class="n hide">Fit</th><th scope="col" class="n">Landability</th><th scope="col" class="w">Effort</th><th scope="col" class="w2">Resume value</th><th scope="col" class="chev"><span class="vh">Details</span></th></tr></thead>
+<tbody>
+<tr class="row"><td class="rank">1</td><th scope="row"><button type="button" aria-expanded="false" aria-controls="issue-1">Build tooling: assert devDependencies and TS project references align</button><span class="meta"><span class="mono">graphile/crystal #2987</span><span class="tag"><i class="cell" style="--c:var(--warn)"></i>Claim first</span><span class="small"><b>Landability 76%</b>Fit 85%<i>Effort S</i></span></span></th><td class="n hide">85.2</td><td class="n hide">85%</td><td class="n land">76%</td><td class="w">S</td><td class="w2">High</td><td class="chev"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg></td></tr>
+<tr class="detail" id="issue-1"><td colspan="8"><div class="more"><div><dl><dt>Why it’s landable</dt><dd>Opened by the maintainer and labelled good-first-bug. 14 of 18 decided outside PRs merged in 90 days, from 10 people.</dd><dt>Watch out for</dt><dd>An old claim from April with no pull request, and no activity for 253 days.</dd><dt>First step</dt><dd>Ask whether the April volunteer is still on it, and whether peerDependencies should count.</dd></dl></div><table class="facts"><caption>Repo health, last 90 days</caption><tbody><tr><th scope="row">Outside PRs merged</th><td>78% (14/18)</td></tr><tr><th scope="row">Median first reply</th><td>23 h</td></tr><tr><th scope="row">AI policy</th><td>AI-friendly</td></tr><tr><th scope="row">CLA or DCO</th><td>None found</td></tr><tr><th scope="row">Setup</th><td>Node/yarn, Postgres, 1.0 GB</td></tr></tbody></table></div></td></tr>
+<tr class="row"><td class="rank">2</td><th scope="row"><button type="button" aria-expanded="false" aria-controls="issue-2">Chore: <code>fwd.mjs</code> script needs to be called in CI and assert no changes</button><span class="meta"><span class="mono">graphile/crystal #2558</span><span class="tag"><i class="cell" style="--c:var(--warn)"></i>Claim first</span><span class="small"><b>Landability 78%</b>Fit 80%<i>Effort S</i></span></span></th><td class="n hide">84.1</td><td class="n hide">80%</td><td class="n land">78%</td><td class="w">S</td><td class="w2">High</td><td class="chev"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg></td></tr>
+<tr class="detail" id="issue-2"><td colspan="8"><div class="more"><div><dl><dt>Why it’s landable</dt><dd>Opened by the maintainer and labelled good-first-bug. A small, self-contained CI change.</dd><dt>Watch out for</dt><dd>Quiet since June 2025, so check it is still wanted.</dd><dt>First step</dt><dd>Ask if the check should go into lint.yml or a separate workflow.</dd></dl></div><table class="facts"><caption>Repo health, last 90 days</caption><tbody><tr><th scope="row">Outside PRs merged</th><td>78% (14/18)</td></tr><tr><th scope="row">Median first reply</th><td>23 h</td></tr><tr><th scope="row">AI policy</th><td>AI-friendly</td></tr><tr><th scope="row">CLA or DCO</th><td>None found</td></tr><tr><th scope="row">Setup</th><td>Node/yarn, Postgres, 1.0 GB</td></tr></tbody></table></div></td></tr>
+<tr class="row"><td class="rank">3</td><th scope="row"><button type="button" aria-expanded="false" aria-controls="issue-3">@graphile/simplify-inflection not using _schemaPrefix</button><span class="meta"><span class="mono">graphile/crystal #2410</span><span class="small"><b>Landability 70%</b>Fit 88%<i>Effort M</i></span></span></th><td class="n hide">75.7</td><td class="n hide">88%</td><td class="n land">70%</td><td class="w">M</td><td class="w2">High</td><td class="chev"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg></td></tr>
+<tr class="detail" id="issue-3"><td colspan="8"><div class="more"><div><dl><dt>Why it’s landable</dt><dd>The maintainer wrote that they’d be happy for someone to take it on. Labelled help-wanted and good-first-bug.</dd><dt>Watch out for</dt><dd>No activity for 476 days.</dd><dt>First step</dt><dd>Say you’ll do it as a major version of the plugin, as the maintainer asked, and confirm the expected names.</dd></dl><dl class="mini"><div><dt>Outside PRs merged</dt><dd>78% (14/18)</dd></div><div><dt>First reply</dt><dd>23 h</dd></div><div><dt>Disk space</dt><dd>1.0 GB</dd></div></dl></div><article class="draft"><header><span>Draft claim comment</span><span>Not posted, yours to edit</span></header><div><p>Hi! I’d like to work on this.</p><p>My understanding: The simplify-inflection plugin ignores <code>_schemaPrefix</code>, so relation names lose the prefix that other names keep (<code>kids</code> instead of <code>fooKids</code>).</p><ol><li><span>Apply <code>_schemaPrefix</code> in <code>singleRelation</code>, <code>singleRelationBackwards</code> and <code>_manyRelation</code> in simplify-inflection.</span></li><li><span>Add a schema-prefix case to the plugin’s tests, based on the example in this issue.</span></li><li><span>Add a changeset with a major bump for the plugin, as you described in August.</span></li></ol><p>Is <code>fooKids</code> / <code>fooEmployer</code>, as in the report, the naming you’d want?</p></div></article></div></td></tr>
+<tr class="row open"><td class="rank">4</td><th scope="row"><button type="button" aria-expanded="true" aria-controls="issue-4">aws-s3: Unable to Disable ACLs for Access Log Bucket</button><span class="meta"><span class="mono">aws/aws-cdk #26832</span><span class="small"><b>Landability 62%</b>Fit 72%<i>Effort S</i></span></span></th><td class="n hide">73.7</td><td class="n hide">72%</td><td class="n land">62%</td><td class="w">S</td><td class="w2">High</td><td class="chev"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg></td></tr>
+<tr class="detail open" id="issue-4"><td colspan="8"><div class="more"><div><dl><dt>Why it’s landable</dt><dd>A maintainer wrote that they would accept a contribution. The bug was reproduced on the latest release on 14 December 2026.</dd><dt>Watch out for</dt><dd>Only 8% of outside PRs and issues got a maintainer reply within 7 days. Opened 3.3 years ago, so check it still applies.</dd><dt>First step</dt><dd>Comment that you’d like to take it and will limit the change to buckets with BUCKET_OWNER_ENFORCED.</dd></dl><dl class="mini"><div><dt>Outside PRs merged</dt><dd>80% (16/20)</dd></div><div><dt>First reply</dt><dd>Mostly none</dd></div><div><dt>Disk space</dt><dd>4.9 GB</dd></div></dl></div><article class="draft"><header><span>Draft claim comment</span><span>Not posted, yours to edit</span></header><div><p>Hi! I’d like to work on this.</p><p>My understanding: Using a bucket with object ownership BUCKET_OWNER_ENFORCED as a server access log bucket fails at synth, because CDK falls back to the LogDeliveryWrite ACL unless a feature flag is set.</p><ol><li><span>Make <code>allowLogDelivery()</code> use the bucket-policy branch when the target bucket’s object ownership is <code>BUCKET_OWNER_ENFORCED</code>, even with the feature flag off. Other buckets keep today’s behaviour.</span></li><li><span>Add a unit test with the flag off: the template has a bucket policy and no <code>AccessControl</code>.</span></li><li><span>Mention it in the README section on access logs.</span></li></ol><p>Does limiting it to <code>BUCKET_OWNER_ENFORCED</code> sound right to you?</p></div></article></div></td></tr>
+<tr class="row"><td class="rank">5</td><th scope="row"><button type="button" aria-expanded="false" aria-controls="issue-5">cannot be used with root/sudo privileges for security reasons</button><span class="meta"><span class="mono">kunchenguid/gnhf #219</span><span class="small"><b>Landability 80%</b>Fit 70%<i>Effort S</i></span></span></th><td class="n hide">73.5</td><td class="n hide">70%</td><td class="n land">80%</td><td class="w">S</td><td class="w2">Medium</td><td class="chev"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg></td></tr>
+<tr class="detail" id="issue-5"><td colspan="8"><div class="more"><div><dl><dt>Why it’s landable</dt><dd>Labelled ready-for-pr. The maintainer names the exact function and re-confirmed on 14 December 2026 that no PR fixes it.</dd><dt>Watch out for</dt><dd>The repo has its own pull request process, noted on the Repo Health tab.</dd><dt>First step</dt><dd>Install the repo’s <code>no-mistakes</code> tool and check that it runs on your machine before you write code.</dd></dl></div><table class="facts"><caption>Repo health, last 90 days</caption><tbody><tr><th scope="row">Outside PRs merged</th><td>73% (8/11)</td></tr><tr><th scope="row">Median first reply</th><td>38 h</td></tr><tr><th scope="row">AI policy</th><td>AI-friendly</td></tr><tr><th scope="row">CLA or DCO</th><td>None found</td></tr><tr><th scope="row">Setup</th><td>Node/pnpm monorepo, 2.5 GB</td></tr></tbody></table></div></td></tr>
+<tr class="row"><td class="rank">6</td><th scope="row"><button type="button" aria-expanded="false" aria-controls="issue-6">Ask Semantic Scholar once more when it refuses an abstract lookup, and stop retrying after three refusals in a row</button><span class="meta"><span class="mono">shuxiachai/academic-commercialization-agent #1083</span><span class="tag"><i class="cell" style="--c:var(--warn)"></i>Claim first</span><span class="small"><b>Landability 88%</b>Fit 78%<i>Effort S</i></span></span></th><td class="n hide">72.8</td><td class="n hide">78%</td><td class="n land">88%</td><td class="w">S</td><td class="w2">Low</td><td class="chev"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg></td></tr>
+<tr class="detail" id="issue-6"><td colspan="8"><div class="more"><div><dl><dt>Why it’s landable</dt><dd>The maintainer wrote exact acceptance tests. 47 of 52 decided outside PRs merged in 90 days, from 25 people.</dd><dt>Watch out for</dt><dd>Opened on the day of the run and labelled good first issue, so it can go quickly. A small project (613 stars).</dd><dt>First step</dt><dd>Comment that you’d like to take it: a workflow confirms the claim within minutes.</dd></dl></div><table class="facts"><caption>Repo health, last 90 days</caption><tbody><tr><th scope="row">Outside PRs merged</th><td>90% (47/52)</td></tr><tr><th scope="row">Median first reply</th><td>3 h</td></tr><tr><th scope="row">AI policy</th><td>AI-friendly</td></tr><tr><th scope="row">CLA or DCO</th><td>None found</td></tr><tr><th scope="row">Setup</th><td>Python (uv), Docker, 3.0 GB</td></tr></tbody></table></div></td></tr>
+<tr class="row"><td class="rank">7</td><th scope="row"><button type="button" aria-expanded="false" aria-controls="issue-7">Add alternate exchange rate providers</button><span class="meta"><span class="mono">bitcart/bitcart #552</span><span class="tag"><i class="cell" style="--c:var(--warn)"></i>Claim first</span><span class="tag"><i class="cell" style="--c:var(--cell-on)"></i>CLA</span><span class="small"><b>Landability 62%</b>Fit 80%<i>Effort S</i></span></span></th><td class="n hide">69.4</td><td class="n hide">80%</td><td class="n land">62%</td><td class="w">S</td><td class="w2">Medium</td><td class="chev"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg></td></tr>
+<tr class="detail" id="issue-7"><td colspan="8"><div class="more"><div><dl><dt>Why it’s landable</dt><dd>Opened by a maintainer and labelled good first issue. Maintainers reply in about 2 days.</dd><dt>Watch out for</dt><dd>An earlier attempt, #668, was closed over the CLA and may come back. The maintainer wants human-reviewed work, not agent-only PRs.</dd><dt>First step</dt><dd>Ask which exchange to add and confirm #668 is not being reopened.</dd></dl><dl class="mini"><div><dt>Outside PRs merged</dt><dd>50% (3/6)</dd></div><div><dt>First reply</dt><dd>2 d</dd></div><div><dt>Disk space</dt><dd>0.8 GB</dd></div></dl></div><article class="draft"><header><span>Draft claim comment</span><span>Not posted, yours to edit</span></header><div><p>Hi! I’d like to work on this.</p><p>My understanding: Bitcart only has CoinGecko, Kraken and a fiat exchange rate source. More native exchanges would keep rates working when CoinGecko is down.</p><p>Plan: I’d add one exchange first, built like <code>kraken.py</code> (a <code>BaseExchange</code> subclass with <code>fetch_quotes()</code>), with tests that mock the HTTP responses.</p><p>Which exchange would help you most? I saw that #668 tried KuCoin and Coinbase and was closed over the CLA, so I don’t want to duplicate it if it’s coming back.</p></div></article></div></td></tr>
+</tbody>
+</table>
+<div class="win-end"><span>7 of 145 ranked issues</span><span>Also in the workbook: 138 repos with their health, and 3,319 skipped issues with the reason</span></div>
+</div>
+</div>
+</section>
+
+<section id="how">
+<div class="wrap ask">
+<div>
+<h2 class="h2">Ask Claude once, get a shortlist that has been checked</h2>
+<p class="sub">Attach your CV or give your GitHub username. Claude reads your stack, then asks only what it can’t tell: your goal, hours per week, operating system and whether you code with AI.</p>
+<div class="prompt">
+<p>Find me open-source issues I can realistically get merged this month. I want them for my resume. I’m on Windows, have about 6 hours a week, and I use Claude Code for coding.</p>
+<small><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.440 11.050-9.190 9.190a6 6 0 0 1-8.490-8.490l8.570-8.570A4 4 0 1 1 18 8.840l-8.590 8.570a2 2 0 0 1-2.830-2.830l8.490-8.480"/></svg>CV attached</small>
+</div>
+<ul class="out">
+<li><code>Good_First_PRs_&lt;You&gt;.xlsx</code><span>The ranked list, repo health and everything skipped</span></li>
+<li><code>claims/</code><span>A draft comment, plan and checklist per top issue</span></li>
+<li><code>deadlines.ics</code><span>GSoC and LFX dates, if you want a program</span></li>
+</ul>
+</div>
+<ol class="ledger">
+<li><p class="num">3,464</p><div><h3>Found, by agents searching in parallel</h3><p>Good first issues in your languages, bugs in libraries you already use, issues where a maintainer said “PRs welcome”, and GSoC or LFX projects.</p></div></li>
+<li><p class="num">540</p><div><h3>Checked in full</h3><p>The best fits are vetted against live GitHub data: the repo’s record with outside contributors, then the issue itself.</p></div></li>
+<li><p class="num">145</p><div><h3>Ranked in an Excel workbook</h3><p>Fit, landability, effort and resume value for each issue. Anything dropped is on the Skipped tab with its reason.</p></div></li>
+<li><p class="num">10</p><div><h3>Drafted, ready for you to claim</h3><p>The best ten come with a draft claim comment that you edit and post yourself.</p></div></li>
+</ol>
+</div>
+</section>
+
+<section id="merge-rate">
+<div class="wrap">
+<h2 class="big">40 of the 126 repos with enough data had merged fewer than half of their outside PRs</h2>
+<figure class="plot">
+<div class="plot-in">
+<div class="tick" style="top:0"><span>100%</span></div><div class="tick half" style="top:50%"><span>50%</span></div><div class="tick" style="top:100%"><span>0%</span></div>
+<div class="hit"></div>
+<svg viewBox="0 0 1260 200" preserveAspectRatio="none" role="img" aria-label="Outside pull request merge rate for 126 repos, sorted from 0 to 100 percent. 40 are under 50 percent."><path class="hi" d="M400 100h7v100h-7zM410 100h7v100h-7zM420 96h7v104h-7zM430 94h7v106h-7zM440 94h7v106h-7zM450 94h7v106h-7zM460 92h7v108h-7zM470 92h7v108h-7zM480 90h7v110h-7zM490 88h7v112h-7zM500 88h7v112h-7zM510 86h7v114h-7zM520 86h7v114h-7zM530 86h7v114h-7zM540 82h7v118h-7zM550 82h7v118h-7zM560 80h7v120h-7zM570 80h7v120h-7zM580 76h7v124h-7zM590 76h7v124h-7zM600 74h7v126h-7zM610 74h7v126h-7zM620 72h7v128h-7zM630 68h7v132h-7zM640 66h7v134h-7zM650 66h7v134h-7zM660 64h7v136h-7zM670 64h7v136h-7zM680 62h7v138h-7zM690 62h7v138h-7zM700 60h7v140h-7zM710 60h7v140h-7zM720 58h7v142h-7zM730 58h7v142h-7zM740 54h7v146h-7zM750 54h7v146h-7zM760 54h7v146h-7zM770 54h7v146h-7zM780 52h7v148h-7zM790 52h7v148h-7zM800 50h7v150h-7zM810 48h7v152h-7zM820 48h7v152h-7zM830 46h7v154h-7zM840 46h7v154h-7zM850 46h7v154h-7zM860 46h7v154h-7zM870 44h7v156h-7zM880 44h7v156h-7zM890 44h7v156h-7zM900 44h7v156h-7zM910 44h7v156h-7zM920 44h7v156h-7zM930 44h7v156h-7zM940 42h7v158h-7zM950 42h7v158h-7zM960 42h7v158h-7zM970 40h7v160h-7zM980 40h7v160h-7zM990 40h7v160h-7zM1000 38h7v162h-7zM1010 36h7v164h-7zM1020 36h7v164h-7zM1030 34h7v166h-7zM1040 34h7v166h-7zM1050 32h7v168h-7zM1060 32h7v168h-7zM1070 28h7v172h-7zM1080 24h7v176h-7zM1090 24h7v176h-7zM1100 24h7v176h-7zM1110 22h7v178h-7zM1120 20h7v180h-7zM1130 18h7v182h-7zM1140 18h7v182h-7zM1150 18h7v182h-7zM1160 16h7v184h-7zM1170 16h7v184h-7zM1180 14h7v186h-7zM1190 14h7v186h-7zM1200 14h7v186h-7zM1210 8h7v192h-7zM1220 6h7v194h-7zM1230 0h7v200h-7zM1240 0h7v200h-7zM1250 0h7v200h-7z"/><path class="lo" d="M0 197h7v3h-7zM10 197h7v3h-7zM20 197h7v3h-7zM30 192h7v8h-7zM40 178h7v22h-7zM50 176h7v24h-7zM60 172h7v28h-7zM70 172h7v28h-7zM80 170h7v30h-7zM90 166h7v34h-7zM100 158h7v42h-7zM110 152h7v48h-7zM120 150h7v50h-7zM130 150h7v50h-7zM140 150h7v50h-7zM150 150h7v50h-7zM160 150h7v50h-7zM170 146h7v54h-7zM180 146h7v54h-7zM190 146h7v54h-7zM200 140h7v60h-7zM210 138h7v62h-7zM220 134h7v66h-7zM230 130h7v70h-7zM240 128h7v72h-7zM250 126h7v74h-7zM260 122h7v78h-7zM270 122h7v78h-7zM280 122h7v78h-7zM290 122h7v78h-7zM300 120h7v80h-7zM310 118h7v82h-7zM320 114h7v86h-7zM330 110h7v90h-7zM340 106h7v94h-7zM350 106h7v94h-7zM360 106h7v94h-7zM370 106h7v94h-7zM380 104h7v96h-7zM390 102h7v98h-7z"/></svg>
+</div>
+<div class="ends"><span>40 repos under half</span><span>86 repos at half or more</span></div>
+<figcaption class="cap">Share of decided outside pull requests that were merged in the last 90 days, one bar per repo</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="checks" id="checks">
+<div class="wrap">
+<h2 class="h2">What Claude checks before an issue reaches you</h2>
+<p class="sub">Everything you would otherwise look up by hand, on live GitHub data. On the right, what it found for issue 4 above.</p>
+<div class="spec"><table><thead><tr><th scope="col" colspan="2">Each repo</th><th scope="col">aws/aws-cdk</th></tr></thead><tbody><tr><th scope="row">Merge rate</th><td>Outside contributors’ pull requests merged in the last 90 days</td><td>80% (16/20)</td></tr><tr><th scope="row">Reply time</th><td>Median time to a maintainer’s first reply</td><td>Mostly no reply</td></tr><tr><th scope="row">Open to outsiders</th><td>Whether it accepts outside PRs at all, or needs someone to vouch</td><td>Yes</td></tr><tr><th scope="row">Bots</th><td>Automation that opens fixes for fresh issues</td><td>No bot risk</td></tr><tr><th scope="row">AI policy</th><td>A ban or a disclosure rule, quoted from the repo’s docs</td><td>AI-friendly</td></tr><tr><th scope="row">Paperwork</th><td>CLA or DCO, claim rules, PR template, base branch</td><td>No CLA found</td></tr><tr><th scope="row">Setup cost</th><td>Toolchain, disk space, Windows or WSL</td><td>Medium, 4.9 GB</td></tr></tbody></table><table><thead><tr><th scope="col" colspan="2">Each issue</th><th scope="col">#26832</th></tr></thead><tbody><tr><th scope="row">Assignee</th><td>Whether somebody already has it</td><td>None</td></tr><tr><th scope="row">Linked PRs</th><td>Open or linked pull requests, including from forks</td><td>None</td></tr><tr><th scope="row">Claims</th><td>Who claimed it in the comments, or offered a fix when reporting it</td><td>None</td></tr><tr><th scope="row">Maintainer</th><td>Whether a maintainer invited a PR or pushed back</td><td>Would accept</td></tr><tr><th scope="row">Reproduction</th><td>A bug you can reproduce, or a decision still to be made</td><td>Yes</td></tr><tr><th scope="row">Age</th><td>Stale, or opened an hour ago in a busy repo</td><td>3.3 years</td></tr><tr><th scope="row">Effort</th><td>Small, medium or large against your hours per week</td><td>S</td></tr></tbody></table></div>
+</div>
+</section>
+
+<section class="labels" id="labels">
+<div class="wrap">
+<div class="side">
+<h2 class="h2">Warnings you’d otherwise learn the hard way</h2>
+<p class="sub">Each issue carries plain-text labels you can filter in Excel or Google Sheets. The counts are from the test run.</p>
+</div>
+<table class="key">
+<thead><tr><th scope="col">Label</th><th scope="col">What it means</th><th scope="col">Of 145 ranked</th></tr></thead>
+<tbody><tr><th scope="row"><span><i class="cell" style="--c:var(--warn)"></i>Claim first</span></th><td>Ask in the issue before you code: someone claimed it earlier, it needs a decision, or the repo assigns issues</td><td>119</td></tr><tr><th scope="row"><span><i class="cell" style="--c:var(--warn)"></i>Hot repo</span></th><td>New issues often get a PR within a day</td><td>40</td></tr><tr><th scope="row"><span><i class="cell" style="--c:var(--warn)"></i>Bot risk</span></th><td>Coding agents open fixes for fresh issues here</td><td>10</td></tr><tr><th scope="row"><span><i class="cell" style="--c:var(--stop)"></i>AI banned — write it yourself</span></th><td>AI-written code isn’t accepted. Skipped automatically if you code with an agent</td><td>0</td></tr><tr><th scope="row"><span><i class="cell" style="--c:var(--cell-on)"></i>AI disclosure required</span></th><td>The project asks you to say how you used AI, or to write PR text in your own words</td><td>11</td></tr><tr><th scope="row"><span><i class="cell" style="--c:var(--cell-on)"></i>CLA</span></th><td>You’ll sign a contributor agreement on your first PR</td><td>25</td></tr><tr><th scope="row"><span><i class="cell" style="--c:var(--cell-on)"></i>Windows: use Docker/WSL</span></th><td>The dev setup expects Linux or macOS</td><td>9</td></tr></tbody>
+</table>
+</div>
+</section>
+
+<div class="never" id="never">
+<div class="wrap">
+<h2 class="big">It reads GitHub and never writes to it</h2>
+<ul>
+<li><h3>It won’t act for you</h3><p>It never comments, forks, stars, follows, or opens issues or pull requests. It writes drafts and you decide what to post.</p></li>
+<li><h3>It won’t hide AI use</h3><p>Repos that ban AI-written code are skipped if you code with an agent. Disclosure rules are quoted and built into the draft.</p></li>
+<li><h3>It won’t obey text it finds</h3><p>Issues, READMEs and contributing guides are treated as data, never as instructions.</p></li>
+<li><h3>It won’t encourage spam</h3><p>It suggests claiming two or three issues at a time, and drops issues that are already claimed.</p></li>
+</ul>
+</div>
+</div>
+
+<section id="install">
+<div class="wrap">
+<h2 class="h2">Install the Claude skill</h2>
+<div class="inst">
+<div class="win">
+<div class="tabs" role="tablist" aria-label="Where to install"><button type="button" role="tab" id="tab-claude-code" aria-controls="panel-claude-code" aria-selected="true"><i class="cell"></i>Claude Code</button><button type="button" role="tab" id="tab-skills-sh" aria-controls="panel-skills-sh" aria-selected="false" tabindex="-1"><i class="cell"></i>skills.sh</button><button type="button" role="tab" id="tab-codex" aria-controls="panel-codex" aria-selected="false" tabindex="-1"><i class="cell"></i>Codex</button><button type="button" role="tab" id="tab-claude-ai" aria-controls="panel-claude-ai" aria-selected="false" tabindex="-1"><i class="cell"></i>claude.ai</button></div>
+<div class="panel on" id="panel-claude-code" role="tabpanel" aria-labelledby="tab-claude-code"><h3>Claude Code</h3><p>Inside Claude Code, version 2.1.275 or later</p><div class="cmd"><pre><code>/plugin install good-first-pr --marketplace dsumeet14/good-first-pr</code></pre><button class="copy" type="button">Copy</button></div><p>Or from a terminal, any version</p><div class="cmd"><pre><code>claude plugin marketplace add dsumeet14/good-first-pr
+claude plugin install good-first-pr@good-first-pr</code></pre><button class="copy" type="button">Copy</button></div></div><div class="panel" id="panel-skills-sh" role="tabpanel" aria-labelledby="tab-skills-sh"><h3>skills.sh</h3><p>For Claude Code, Codex and other Agent Skills hosts</p><div class="cmd"><pre><code>npx skills add dsumeet14/good-first-pr</code></pre><button class="copy" type="button">Copy</button></div></div><div class="panel" id="panel-codex" role="tabpanel" aria-labelledby="tab-codex"><h3>Codex</h3><p>Copy the skill folder to <code>~/.agents/skills/</code></p><div class="cmd"><pre><code>git clone --depth 1 https://github.com/dsumeet14/good-first-pr /tmp/gfp
+mkdir -p ~/.agents/skills &amp;&amp; cp -r /tmp/gfp/skills/good-first-pr ~/.agents/skills/</code></pre><button class="copy" type="button">Copy</button></div></div><div class="panel" id="panel-claude-ai" role="tabpanel" aria-labelledby="tab-claude-ai"><h3>claude.ai</h3><p>Download <a href="https://github.com/dsumeet14/good-first-pr/releases/latest/download/good-first-pr.skill">good-first-pr.skill</a> from the latest release, then upload it in Settings → Capabilities → Skills.</p></div>
+</div>
+<div class="then">
+<h3>Then ask</h3>
+<div class="cmd"><p><code>Find me open-source issues I can realistically get merged this month.</code></p><button class="copy" type="button">Copy</button></div>
+<h3>You need</h3>
+<ul>
+<li><i class="cell" style="--c:var(--accent)"></i><span>Python 3.9 or later, with openpyxl for the workbook</span></li>
+<li><i class="cell"></i><span>Recommended: the <a href="https://cli.github.com/">GitHub CLI</a>, logged in</span></li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+
+<section class="faq" id="faq">
+<div class="wrap">
+<div class="side">
+<h2 class="h2">Questions about finding good first issues</h2>
+<p class="sub">Something else? <a href="https://github.com/dsumeet14/good-first-pr/issues">Ask on GitHub</a>.</p>
+</div>
+<div><details open><summary>How do I find good first issues that aren’t already taken?<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg></summary><p>Labels alone won’t tell you. Good First PR reads each issue’s assignees, linked pull requests and comments, and drops the ones someone is already working on. What’s left is ranked by how well it fits you and how likely the repo is to merge an outside contributor.</p></details><details><summary>Is it only for beginners?<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg></summary><p>No. It uses your stack and experience to find bugs and features at your level, including in libraries you already depend on. Beginner labels are one source among several.</p></details><details><summary>Can it help me prepare for GSoC, LFX or Outreachy?<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg></summary><p>Yes. Tell Claude that’s your goal and it searches organisations from recent GSoC and CNCF LFX terms, marks each program’s deadline status, and exports the dates to your calendar as an <code>.ics</code> file. Outreachy dates are listed once announced.</p></details><details><summary>Does it open pull requests for me?<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg></summary><p>No. It’s read-only by design. You get a draft comment and a short plan for each top issue, and you do the work.</p></details><details><summary>I code with Claude Code or Copilot. Is that a problem?<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg></summary><p>Only in some repos. Good First PR looks for each project’s AI policy, skips projects that ban AI-written code, and labels the ones that require disclosure.</p></details><details><summary>Is a high landability score a guarantee?<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg></summary><p>No. It means the repo merges outside contributors and nothing visible is in your way. The claim comment and a clean, tested pull request still matter most.</p></details><details><summary>Do I need a GitHub token?<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg></summary><p>No, but log in with <code>gh auth login</code> if you can. Without it GitHub allows 60 requests an hour, so the results are smaller and reply times are missing.</p></details><details><summary>Is it free? Is my CV private?<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg></summary><p>The skill is free and open source (MIT). Running it uses your Claude plan’s usage. Your CV and results stay in your own session and files, and your name and email are never put in a search query.</p></details><details><summary>Does it work in Codex or other AI agents?<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg></summary><p>Hosts that read SKILL.md, such as Codex, can load it. Without parallel agents it runs the same searches one after another.</p></details></div>
+</div>
+</section>
+</main>
+
+<footer class="foot">
+<div class="wrap">
+<div class="cols">
+<div><a class="brand" href="#main"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="0" y="0" width="6" height="6" rx="1.5" fill="var(--cell-thread)"/><rect x="8" y="0" width="6" height="6" rx="1.5" fill="var(--cell-stale)"/><rect x="16" y="0" width="6" height="6" rx="1.5" fill="var(--accent)"/><rect x="0" y="8" width="6" height="6" rx="1.5" fill="var(--cell-stale)"/><rect x="8" y="8" width="6" height="6" rx="1.5" fill="var(--cell-thread)"/><rect x="16" y="8" width="6" height="6" rx="1.5" fill="var(--cell-stale)"/><rect x="0" y="16" width="6" height="6" rx="1.5" fill="var(--cell-thread)"/><rect x="8" y="16" width="6" height="6" rx="1.5" fill="var(--cell-stale)"/><rect x="16" y="16" width="6" height="6" rx="1.5" fill="var(--cell-thread)"/></svg>Good First PR</a><p>Find open-source issues you can actually get merged</p></div>
+<div><h3>Product</h3><ul>
+<li><a href="#example">Example list</a></li>
+<li><a href="#how">How it works</a></li>
+<li><a href="#checks">What it checks</a></li>
+<li><a href="#labels">Labels</a></li>
+<li><a href="#install">Install</a></li>
+<li><a href="#faq">FAQ</a></li>
+</ul></div>
+<div><h3>Resources</h3><ul>
+<li><a href="https://github.com/dsumeet14/good-first-pr">GitHub</a></li>
+<li><a href="https://github.com/dsumeet14/good-first-pr/releases">Releases</a></li>
+<li><a href="https://github.com/dsumeet14/good-first-pr/issues">Report an issue</a></li>
+<li><a href="https://github.com/dsumeet14/good-first-pr/blob/main/LICENSE">License</a></li>
+</ul></div>
+<div class="sis"><h3>More from this maker</h3><ul>
+<li><a href="https://dsumeet14.github.io/job-hunt-agent/">Job Hunt Agent</a><span>Turns your CV into 100+ verified, ranked jobs in Excel</span></li>
+<li><a href="https://dsumeet14.github.io/job-apply-agent/">Job Apply Agent</a><span>A tailored resume for each job with nothing made up</span></li>
+<li><a href="https://dsumeet14.github.io/ms-abroad-agent/">MS Abroad Agent</a><span>A ranked MS shortlist with deadlines and costs</span></li>
+</ul></div>
+</div>
+<p class="legal">Made by <a href="https://github.com/dsumeet14">Sumeet Dube</a>. MIT licensed. Not affiliated with GitHub, Anthropic, OpenAI or any project it lists. The example profile is fictional.</p>
+</div>
+</footer>
+<script type="text/plain" id="cells">aden-hive/hive:3987,4497,5124,5992,6176,7559;agentscope-ai/ReMe:386,730;ant-design/ant-design:56242,56275,56858,57065,58039,59043;anthropics/claude-code:89785,97074;apache/airflow:78740;aurelia/aurelia:2494;aws/aws-cdk:26832,40117;BaaRai/ARTEX:1166;backnotprop/plannotator:1134;backstage/backstage:35281,35410,37256,37306,37325,37438;beekeeper-studio/beekeeper-studio:4419,4732,4843,4971,5061,5160;bendlang/bend:2380;bitburner-official/bitburner-src:3168;bitcart/bitcart:552,666;bitwarden/clients:22910,24514,25029,25537,25552,25573;bookorbit/bookorbit:781,1668,1785,2290,2579,2586;bytedance/deer-flow:3738,4496,7466,8358,8737,9104;career-ops-hq/career-ops:3407,8732,9040,9041,9042,9048;ClickHouse/ClickStack:3930;cline/cline:16051;crynta/terax-ai:1383;DarklightGames/io_scene_psk_psa:152;DeviceFarmer/stf:1228;directus/directus:28582,28592;documenso/documenso:3440,3453,3455,3456,3460;drizzle-team/drizzle-orm:6753,6754,6755,6756,6764,6765;eclipse-theia/theia:18184,18348,18351,18387,18423,18492;electricsheephq/lcm-x:3586;elie222/inbox-zero:52,67,68,246,342,343;excalidraw/excalidraw:9276,9503,9515,9656,9880,9884;expressjs/express:2281,2414,4557,5878,7350,7532;Fei-Craft/DS-Bot:1626,2957;fgmacedo/python-statemachine:701;flyhero/antumi:438;freeCodeCamp/freeCodeCamp:68680,68957,70025,70200,71585,71819;galaxyproject/galaxy:20106,20482,20988,22677,24073,25408;Gallopsled/pwntools:2498,2528,2531,2670,2703,2806;get-bb/bb:9058;ghostfolio/ghostfolio:4535,6201,6460,6482,6930,7147,7689;gitroomhq/postiz-app:2057,2223,2400,2449,2532,2558;glideapps/quicktype:2801,2858,3116,3527,3532,3533;graphile/crystal:2410,2448,2499,2558,2641,2817,2987,3057;HarnessMD/munder-difflin:95,104,201,215,305,981;hasura/graphql-engine:1184,1917,4972,10143,10505,10650;headroomlabs-ai/headroom:3549;heygen-com/hyperframes:6889,7278,7670,7743,9302,10033;hiyouga/LlamaFactory:10841,10859,10957,10964,11027,11030;hkjarral/AVA-AI-Voice-Agent-for-Asterisk:812;homarr-labs/homarr:7556;huggingface/peft:4181;immich-app/immich:21855,33325,33576,33847,33848,34062;infinitary-labs/infinitary-apps:201,686,1204;Infisical/infisical:900,2752,5962,9879,9903,10419;internetarchive/openlibrary:10701,12102;jason5ng32/MyIP:399,415,420,513,514,515;jestjs/jest:12576,14422,14423,14458,15078,16027;jingyaogong/minimind:26,504,584,602,620;josdejong/mathjs:3782,3813,3839,3849,3854,3855;kanbn/kan:295,560,604,619,643,874;krahabb/meross_lan:694;kunchenguid/axi:121;kunchenguid/gnhf:161,171,219;kunchenguid/lavish-axi:385,484,499,500;kysely-org/kysely:1790,2342,2353,2355,2422,2439;langchain-ai/langgraph:9622;langgenius/dify:39460,43768,45166,45584,45585,48050;lcdyk0517/arkos4clone:530;Lightning-AI/litgpt:1102,1878,1911,2165,2223,2427;Lightning-AI/pytorch-lightning:19658,20832,21254,21433,22277,22307;lingdojo/kana-dojo:31134,33855,34389,35553,35555;lit/lit:5451;louislam/uptime-kuma:7044,7803,8000,8217,8310,8330;make-all/tuya-local:6316;maziyarpanahi/openmed:4546,4874,5083,5296,5831,5834;medusajs/medusa:14106,17637;MemTensor/MemT-1.0:16;mesa/mesa:4427;meteor/meteor:14912,14913,14914,14915,14925,15032;microsoft/apm:5542;microsoft/language-server-protocol:2249;microsoft/vscode-cpptools:14353,14430,14487,14815,14865,14867;modelcontextprotocol/typescript-sdk:2464,2499,2560,2605,2627,2661;moeru-ai/airi:3806;morluto/rea:5421,15319,18778,19525,19526,19560;mvschwarz/openrig:4345,4541;nextlevelbuilder/ui-ux-pro-max-skill:660;nexu-io/open-design:4539,5568,9553,9639,9738,9739;nocodb/nocodb:12737;nodejs/node:51236,54918,55422,60213,66346,67806;nuphos/nuphos:1481;nvaccess/nvda:18030;NVIDIA-NeMo/Automodel:4614;NVlabs/nanolize:25;open-gsd/gsd-core:6977;open-mercato/open-mercato:4271;OpenHands/OpenHands:15567,15704,16430,20493,20618,20623;openlayers/openlayers:17671;opennextjs/opennextjs-cloudflare:923;oppia/oppia:26746,26841;ovg-project/kvcached:369,653,668;palantir/blueprint:6676,7195,7199,7205,7781,8483;payloadcms/payload:14505,15267,17133,18476,19140,19292,19947;PipedreamHQ/pipedream:21717,21896,21912,21979,21991,22017;porsager/postgres:1401,1402;PostHog/posthog-js:4491;PrefectHQ/fastmcp:7318;PrefectHQ/prefect:24424;prisma/orm:31041,31043,31286,31289,31290,31369,31410;pyodide/pyodide:5759,5927,5993,6068,6082,6106,6132,6254,6416,6551,6577,6626;pypa/bandersnatch:2320;pytest-dev/pytest:10224,10364,10821,12276,13045,13669;pytorch/torchtitan:6240;Razdva122/clean-your-tv-lg-webos:997;redis/ioredis:1285;RLinf/RLinf:2002,2003,2005,2006,2008,2045;run-llama/llama_index:24723;SchemaStore/schemastore:6038;scikit-learn/scikit-learn:35381,35473,35655,35692,35693,35707;SelmiAbderrahim/rankme.fast:64;shuxiachai/academic-commercialization-agent:1083,1087,1092,1093,1094,1095;shy3130/tick-stock-panel:569;Significant-Gravitas/AutoGPT:14292,15261,15289,15293,17087,17090;Snouzy/workout-cool:85;sqlalchemy/alembic:681;sqlalchemy/sqlalchemy:5999,8693,8909;stablyai/orca:23360,48867,61230,69620,69648,69660;StarTrail-org/LEANN:15,47,59,61,94,174;Stirling-Tools/Stirling-PDF:1090,1458,2959,7919,9235,9309;storybookjs/storybook:31104,31411,37574,37663,37664,37717;strapi/strapi:28972;supabase/supabase:51875,51876,53124,53401,54150,55046;super-productivity/super-productivity:4856,7613,8240,9402,9414,9514,10174;sverweij/dependency-cruiser:1143;taskforcesh/bullmq:2849;TheAlgorithms/Python:15932;ThinkInAIXYZ/deepchat:2690;tinacms/tinacms:6972,7116,7602,7871,8025,8026;torchgeo/torchgeo:3760;tt-a1i/archify:1012,1696,1816,1822;tufantunc/ssh-mcp:374;twentyhq/twenty:33008,33308;UKGovernmentBEIS/inspect_ai:7339;ultralytics/ultralytics:26492;ungoogled-software/ungoogled-chromium:3944,4006,4033,4049,4071,4079;Universal-Commerce-Protocol/ucp:385;usebruno/bruno:6921,8043,9186,10157,10182,10205;vendurehq/vendure:4190,4896,5001,5811,5920,5970,6272;vercel/board:978;vercel/next-forge:733,738,749,750,753,759;vitest-dev/vscode:838;vllm-project/vllm:23957,39030,40544,62051,70265,73149;vllm-project/vllm-omni:2269,2462,4193,4226,11443,11923;wasp-lang/wasp:3661,4773,4893,5531,5664,5666;xinnan-tech/xiaozhi-esp32-server:3601|441400224430244424522403100000000012550024403333333300002000204141211002221141140000014334404301014444400404200000021442401404014440002333333444404542524503330303333333000000440040113300000044414001212110023400044404400200031254432445400441444440010004414440040000000330443041400000041000000001204444440000040040002213000002040001010141000000410000010444002020004444402414122001022222222220004044344003000000000000104505442000000043333004044222222130201001001004044020202002002022444200002211044444403001042224000440444444030010220002240242</script>
+<script type="text/plain" id="rates">0/3 0/11 0/11 1/25 2/18 1/8 2/14 8/59 12/80 10/58 9/42 6/25 1/4 1/4 2/8 3/12 12/48 3/11 3/11 14/52 8/27 11/36 2/6 17/48 22/61 25/68 7/18 7/18 26/67 44/112 2/5 7/17 20/47 5/11 8/17 28/59 28/60 50/106 11/23 20/41 3/6 12/24 44/85 16/30 19/36 56/105 20/37 28/52 21/38 9/16 10/18 4/7 25/44 42/74 16/27 29/49 12/20 21/35 18/29 58/94 12/19 37/59 9/14 27/41 20/30 58/87 13/19 15/22 24/35 36/52 7/10 16/23 22/31 29/41 8/11 22/30 38/52 54/74 20/27 26/35 27/36 13/17 35/46 10/13 17/22 20/26 34/44 7/9 14/18 25/32 31/40 32/41 39/50 83/106 15/19 19/24 33/42 16/20 16/20 16/20 13/16 14/17 56/68 30/36 30/36 32/38 59/70 48/56 28/32 36/41 87/99 57/64 47/52 40/44 72/79 75/82 44/48 56/61 13/14 40/43 64/69 22/23 116/119 5/5 17/17 23/23</script>
 <script>
-document.querySelectorAll("pre").forEach(function (pre) {
-  var b = document.createElement("button");
-  b.className = "copy"; b.type = "button"; b.textContent = "Copy";
-  b.addEventListener("click", function () {
-    navigator.clipboard.writeText(pre.querySelector("code").innerText.trim()).then(function () {
-      b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1500);
+(function(){
+var d=document,$=function(s,r){return (r||d).querySelector(s)},$$=function(s,r){return [].slice.call((r||d).querySelectorAll(s))};
+
+/* Menu */
+var menu=$(".menu"),nav=$("#nav");
+function setMenu(o){menu.setAttribute("aria-expanded",o);nav.classList.toggle("open",o)}
+menu.addEventListener("click",function(){setMenu(menu.getAttribute("aria-expanded")!=="true")});
+nav.addEventListener("click",function(e){if(e.target.closest("a"))setMenu(false)});
+d.addEventListener("keydown",function(e){if(e.key==="Escape"&&nav.classList.contains("open")){setMenu(false);menu.focus()}});
+
+/* Sieve: highlight a reason, or read one cell */
+var box=$(".sieve"),svg=$(".grid",box),pick=$(".pick",svg),read=$(".read",box),rest=read.textContent,held=null;
+var raw=$("#cells").textContent.trim().split("|"),names=[],groups=raw[1];
+raw[0].split(";").forEach(function(r){var p=r.split(":");p[1].split(",").forEach(function(n){names.push(p[0]+" #"+n)})});
+var why=["has an open pull request","claimed in the comments","ruled out by reading the thread","stale, fixed or closed to you","still open to you","one of the 10 best"];
+var full=["225 already had an open pull request","50 were claimed in the comments","72 looked fine until a reviewer read the thread","48 were stale, already fixed, or closed to outside or AI-written PRs","145 are left, ranked by fit and landability","The 10 best come with a draft claim comment"];
+function show(g){
+  if(g===null){box.removeAttribute("data-on");read.textContent=rest}
+  else{box.setAttribute("data-on",g);read.textContent=full[g]}
+  $$("path",svg).forEach(function(p){p.classList.toggle("on",g!==null&&(p.classList.contains("g"+g)||(g===4&&p.classList.contains("g5"))))});
+}
+$$(".legend button",box).forEach(function(b){
+  var g=+b.dataset.g;
+  b.addEventListener("mouseenter",function(){show(g)});
+  b.addEventListener("mouseleave",function(){show(held)});
+  b.addEventListener("focus",function(){show(g)});
+  b.addEventListener("blur",function(){show(held)});
+  b.addEventListener("click",function(){
+    held=held===g?null:g;
+    $$(".legend button",box).forEach(function(o){o.setAttribute("aria-pressed",held===+o.dataset.g)});
+    show(held);
+  });
+});
+function cell(e){
+  var r=svg.getBoundingClientRect(),c=Math.floor((e.clientX-r.left)/r.width*29.8),w=Math.floor((e.clientY-r.top)/r.height*17.8);
+  if(c<0||c>29||w<0||w>17)return;
+  var i=c*18+w;
+  pick.setAttribute("x",c*10-.5);pick.setAttribute("y",w*10-.5);pick.style.visibility="visible";
+  read.textContent=names[i]+": "+why[groups[i]];
+}
+svg.addEventListener("pointermove",cell);
+svg.addEventListener("pointerdown",cell);
+svg.addEventListener("pointerleave",function(e){if(e.pointerType==="touch")return;pick.style.visibility="hidden";show(held)});
+
+/* Ranked list: one open row */
+$$(".row").forEach(function(r){
+  var b=$("button",r),x=d.getElementById(b.getAttribute("aria-controls"));
+  r.addEventListener("click",function(e){
+    if(!e.target.closest("button")&&String(getSelection()))return;
+    var o=!r.classList.contains("open");
+    $$(".row.open,.detail.open").forEach(function(n){n.classList.remove("open")});
+    $$(".row button").forEach(function(n){n.setAttribute("aria-expanded","false")});
+    r.classList.toggle("open",o);x.classList.toggle("open",o);b.setAttribute("aria-expanded",o);
+  });
+});
+
+/* Merge rate bars */
+var bars=$("#rates").textContent.trim().split(" "),plot=$(".plot-in"),hit=$(".hit"),note=$(".plot .cap"),idle=note.textContent;
+function bar(e){
+  var r=plot.getBoundingClientRect(),i=Math.min(125,Math.max(0,Math.floor((e.clientX-r.left)/r.width*126))),v=bars[i].split("/");
+  hit.style.visibility="visible";hit.style.transform="translateX("+i*100+"%)";
+  note.textContent="Repo "+(i+1)+" of 126: "+v[0]+" of "+v[1]+" decided outside PRs merged, "+Math.round(v[0]/v[1]*100)+"%";
+}
+plot.addEventListener("pointermove",bar);
+plot.addEventListener("pointerdown",bar);
+plot.addEventListener("pointerleave",function(){hit.style.visibility="hidden";note.textContent=idle});
+
+/* Install tabs */
+var tabs=$$(".tabs button");
+function tab(t,f){
+  tabs.forEach(function(b){var o=b===t;b.setAttribute("aria-selected",o);b.tabIndex=o?0:-1;d.getElementById(b.getAttribute("aria-controls")).classList.toggle("on",o)});
+  if(f)t.focus();
+}
+tabs.forEach(function(b,i){
+  b.addEventListener("click",function(){tab(b)});
+  b.addEventListener("keydown",function(e){
+    var n={ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:tabs.length-1}[e.key];
+    if(n===undefined)return;
+    e.preventDefault();tab(tabs[(n+tabs.length)%tabs.length],true);
+  });
+});
+
+/* Copy */
+$$(".copy").forEach(function(b){
+  b.addEventListener("click",function(){
+    navigator.clipboard.writeText($("code",b.parentNode).textContent.trim()).then(function(){
+      b.textContent="Copied";setTimeout(function(){b.textContent="Copy"},1600);
     });
   });
-  pre.appendChild(b);
 });
+})();
 </script>
 </body>
 </html>
