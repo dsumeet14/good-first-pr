@@ -1,0 +1,31 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "oss-issue-scout",
+  "owner": {
+    "name": "Sumeet Dube",
+    "url": "https://github.com/dsumeet14"
+  },
+  "metadata": {
+    "description": "Career skills by Sumeet Dube: open-source issue scouting.",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "oss-issue-scout",
+      "source": "./",
+      "description": "Find ~10 open-source issues you can actually get merged, vetted against live GitHub data and delivered as an Excel workbook with draft claim comments.",
+      "version": "1.0.0",
+      "category": "productivity",
+      "keywords": [
+        "open-source",
+        "good-first-issue",
+        "github",
+        "gsoc",
+        "career"
+      ],
+      "author": {
+        "name": "Sumeet Dube"
+      }
+    }
+  ]
+}

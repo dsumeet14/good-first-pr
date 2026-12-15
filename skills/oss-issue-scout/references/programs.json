@@ -1,0 +1,44 @@
+{
+  "_about": "Mentorship program windows. Checked 2026-12-15; dates move, so the skill re-checks the source pages at run time and writes an updated copy to <run>/programs.json. 'match' is matched against the program names scout.py attaches to orgs ('GSoC', 'LFX').",
+  "checked": "2026-12-15",
+  "programs": [
+    {
+      "name": "GSoC 2027 — contributor proposals",
+      "match": "GSoC",
+      "opens": "2027-03-15",
+      "deadline": "2027-03-30",
+      "deadline_time_utc": "18:00",
+      "confidence": "reported by several guides; the official English timeline still showed 2026 on 2026-12-15",
+      "source": "https://summerofcode.withgoogle.com/programs/2027",
+      "note": "Talk to the org and land a small PR before the proposal window. Orgs are announced around late February / mid-March."
+    },
+    {
+      "name": "GSoC 2027 — organisation applications (for maintainers)",
+      "match": "GSoC-org",
+      "opens": "2027-01-18",
+      "deadline": "2027-02-02",
+      "confidence": "reported, unconfirmed",
+      "source": "https://summerofcode.withgoogle.com/programs/2027",
+      "note": "Only relevant if you maintain a project. Contributors: watch which orgs apply."
+    },
+    {
+      "name": "LFX Mentorship (CNCF) 2027 Term 1 — mentee applications",
+      "match": "LFX",
+      "opens": "2027-02-03",
+      "deadline": "2027-02-16",
+      "deadline_time_utc": "23:59",
+      "confidence": "CNCF term page, status 'Planning'",
+      "source": "https://github.com/cncf/mentoring/blob/main/programs/lfx-mentorship/2027/01-Mar-May/README.md",
+      "note": "Project list is published after proposals close on 2027-01-27. Apply per project on the LFX portal."
+    },
+    {
+      "name": "Outreachy May 2027 cohort — initial applications",
+      "match": "Outreachy",
+      "opens": null,
+      "deadline": null,
+      "confidence": "not announced on 2026-12-15; in 2026 the May-cohort initial applications ran in early February",
+      "source": "https://www.outreachy.org/docs/applicant/",
+      "note": "Subscribe to the Outreachy announce list; re-check in January."
+    }
+  ]
+}

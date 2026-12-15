@@ -1,0 +1,27 @@
+{
+  "_about": "Dated observations from real contribution attempts (Dec 2026). They are priors to RE-CHECK, not facts: scout.py shows them next to live data and the live data wins when they disagree. Add your own with a date.",
+  "notes": [
+    {"repo": "twentyhq/twenty", "kind": "closed", "observed": "2026-12", "note": "Outside PRs were being closed; not open to community PRs at the time."},
+    {"repo": "formbricks/formbricks", "kind": "closed", "observed": "2026-12", "note": "Outside PRs were being closed; not open to community PRs at the time."},
+    {"repo": "novuhq/novu", "kind": "closed", "observed": "2026-12", "note": "Outside PRs were being closed; not open to community PRs at the time."},
+    {"repo": "drizzle-team/drizzle-orm", "kind": "closed", "observed": "2026-12", "note": "Outside PRs were not being merged at the time."},
+    {"repo": "colinhacks/zod", "kind": "closed", "observed": "2026-12", "note": "Outside PRs were not being merged at the time."},
+    {"repo": "mastra-ai/mastra", "kind": "closed", "observed": "2026-12", "note": "Outside PRs were being closed; not open to community PRs at the time."},
+    {"repo": "dubinc/dub.link", "kind": "closed", "observed": "2026-12", "note": "Outside PRs were being closed (repo was dubinc/dub)."},
+    {"repo": "documenso/documenso", "kind": "closed", "observed": "2026-12", "note": "Outside PRs were being closed; not open to community PRs at the time."},
+    {"repo": "openai/openai-agents-python", "kind": "closed", "observed": "2026-12", "note": "Outside PRs were not being accepted at the time (observed as 'openai-agents'; the JS SDK was not checked)."},
+    {"repo": "triggerdotdev/trigger.dev", "kind": "vouch", "observed": "2026-12", "note": "Outside contributors needed a vouch from a maintainer before PRs were considered."},
+    {"repo": "hatchet-dev/hatchet", "kind": "vouch", "observed": "2026-12", "note": "Outside contributors needed a vouch from a maintainer before PRs were considered."},
+    {"repo": "medusajs/medusa", "kind": "bot", "observed": "2026-12", "note": "A bot opened fixes for fresh issues within about a day."},
+    {"repo": "PostHog/posthog", "kind": "bot", "observed": "2026-12", "note": "A bot opened fixes for fresh issues within about a day."},
+    {"repo": "immich-app/immich", "kind": "ai_ban", "observed": "2026-12", "note": "Contribution policy banned LLM-written code."},
+    {"repo": "blakeblackshear/frigate", "kind": "ai_disclosure", "observed": "2026-12", "note": "Required AI disclosure / PR text in your own words."},
+    {"repo": "Arize-ai/phoenix", "kind": "ai_disclosure", "observed": "2026-12", "note": "Required AI disclosure / PR text in your own words."},
+    {"repo": "louislam/uptime-kuma", "kind": "ai_disclosure", "observed": "2026-12", "note": "Required AI disclosure / PR text in your own words."},
+    {"repo": "home-assistant/core", "kind": "ai_disclosure", "observed": "2026-12", "note": "Required AI disclosure / PR text in your own words."},
+    {"repo": "home-assistant/core", "kind": "windows", "observed": "2026-12", "note": "Test suite effectively runs only on Linux / Docker devcontainer; on Windows use WSL2 or the devcontainer."}
+  ],
+  "general": [
+    {"observed": "2026-12", "note": "Fresh issues in popular repos usually got a PR within a day; an issue under ~48h old in a hot repo is a race, not an opportunity."}
+  ]
+}

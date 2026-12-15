@@ -1,0 +1,24 @@
+{
+  "name": "Jordan Rivera (fictional)",
+  "github": null,
+  "summary": "Backend developer, 3 years. Node/TypeScript APIs (Express, NestJS, Prisma) and Python services (FastAPI, SQLAlchemy, Celery). Postgres, Redis, Docker.",
+  "goal": "resume",
+  "languages": {"TypeScript": "strong", "Python": "strong", "JavaScript": "working", "Go": "basic"},
+  "keywords": ["fastapi", "express", "nestjs", "node.js", "postgres", "postgresql", "redis", "prisma", "sqlalchemy", "pydantic", "celery",
+               "bullmq", "graphql", "openapi", "rest api", "docker", "jest", "pytest", "asyncio", "websocket", "oauth", "jwt", "orm",
+               "migrations", "queue", "cli", "http client", "validation"],
+  "dependencies": {
+    "npm": ["express", "@prisma/client", "zod", "bullmq", "pino", "jest", "@nestjs/core", "ioredis"],
+    "pypi": ["fastapi", "pydantic", "sqlalchemy", "alembic", "httpx", "celery", "pytest", "uvicorn"]
+  },
+  "hours_per_week": 6,
+  "os": "windows",
+  "disk_budget_gb": 15,
+  "uses_ai": true,
+  "issue_types": ["bug", "docs", "feature"],
+  "min_stars": 500,
+  "dep_min_stars": 200,
+  "avoid_repos": [],
+  "target_repos": [],
+  "past_contrib_repos": []
+}

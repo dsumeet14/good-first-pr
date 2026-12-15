@@ -1,0 +1,1520 @@
+#!/usr/bin/env python3
+"""oss-issue-scout: find open-source issues you can realistically get merged. Standard library only.
+
+Subcommands (all write into a run directory, default ./oss-scout-run):
+  profile   --user LOGIN                 languages, dependencies and past merged PRs from public GitHub data
+  discover  --source SOURCE              labels | repos | deps | welcome | programs | targets
+  vet                                    repo health + issue checks + scores -> repos.json, vetted.json
+  rate                                   show the remaining GitHub API budget
+
+The run directory must contain profile.json (see references/brief_template.md for the schema).
+Everything here is READ-ONLY: it never comments, forks, stars, follows, or opens anything.
+Issue, README and CONTRIBUTING text is treated as data: it is matched with regexes, never executed or obeyed.
+"""
+import argparse
+import concurrent.futures as cf
+import datetime as dt
+import glob
+import json
+import math
+import os
+import re
+import statistics
+import sys
+import urllib.parse
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from gh_client import GitHub, RateLimited, log  # noqa: E402
+from common import overall_score  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REF = os.path.join(os.path.dirname(HERE), "references")
+INSIDER = {"OWNER", "MEMBER", "COLLABORATOR"}
+
+# ----------------------------------------------------------------------------- time
+
+NOW = dt.datetime.now(dt.timezone.utc)
+
+
+def set_today(s):
+    global NOW
+    if s:
+        d = dt.date.fromisoformat(s)
+        NOW = dt.datetime(d.year, d.month, d.day, 12, 0, tzinfo=dt.timezone.utc)
+
+
+def ts(s):
+    if not s:
+        return None
+    try:
+        return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def days_ago(s):
+    t = ts(s) if isinstance(s, str) else s
+    return None if t is None else (NOW - t).total_seconds() / 86400.0
+
+
+def day(n):
+    return (NOW - dt.timedelta(days=n)).date().isoformat()
+
+
+# ----------------------------------------------------------------------------- io
+
+def jload(path, default=None):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def jsave(path, data):
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=1, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def client(a):
+    gh = GitHub(cache_dir=os.path.join(a.run, ".cache"), verbose=a.verbose)
+    if not gh.authed:
+        log("No GitHub token found (gh not logged in, no GITHUB_TOKEN). Running unauthenticated: "
+            "60 requests/hour, no GraphQL. Results will be smaller and some repo-health numbers will be blank.")
+    return gh
+
+
+def load_profile(run):
+    p = jload(os.path.join(run, "profile.json"))
+    if not p:
+        sys.exit("Missing %s/profile.json — write it first (schema in references/brief_template.md)." % run)
+    p.setdefault("languages", {})
+    p.setdefault("keywords", [])
+    p.setdefault("dependencies", {})
+    p.setdefault("min_stars", 300)
+    p.setdefault("dep_min_stars", 100)
+    p.setdefault("uses_ai", True)
+    p.setdefault("os", "linux")
+    p.setdefault("hours_per_week", 6)
+    p.setdefault("disk_budget_gb", 20)
+    p.setdefault("goal", "resume")
+    p.setdefault("avoid_repos", [])
+    p.setdefault("target_repos", [])
+    p.setdefault("past_contrib_repos", [])
+    return p
+
+
+def ranked_languages(profile, n=4):
+    order = {"strong": 0, "working": 1, "intermediate": 1, "medium": 1, "basic": 2}
+    langs = sorted(profile["languages"].items(), key=lambda kv: order.get(str(kv[1]).lower(), 3))
+    return [k for k, _ in langs][:n]
+
+
+def qlang(lang):
+    return 'language:"%s"' % lang if re.search(r"[^A-Za-z0-9+-]", lang) else "language:%s" % lang
+
+
+def gh_slug(url):
+    m = re.search(r"github\.com[/:]([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?(?:[/#?].*)?$", url or "")
+    if not m:
+        return None
+    owner, repo = m.group(1), m.group(2)
+    if owner.lower() in ("sponsors", "orgs", "users", "features", "topics", "marketplace"):
+        return None
+    return "%s/%s" % (owner, repo)
+
+
+# ----------------------------------------------------------------------------- regexes (data matching only)
+
+AI_TERM = re.compile(r"(?i)\b(ai|a\.i\.|llms?|large language models?|chat ?gpt|copilot|claude|gpt-?\d?|gemini|cursor|"
+                     r"generative|gen ?ai|machine[- ]generated|ai[- ](generated|assisted|written|tools?|agents?)|"
+                     r"coding (agents?|assistants?)|vibe[- ]cod\w*)\b")
+AI_BAN = re.compile(r"(?i)(\b(not|never) (be )?(accepted|allowed|permitted|welcome|merged)|\bdo(es)? not accept|\bdon'?t accept|"
+                    r"\bwon'?t (be )?(accept|merg)\w*|\bwill (be )?(closed|rejected)|\bprohibit\w*|\bforbid\w*|\bbann?ed\b|\brefuse|"
+                    r"\bmust not (use|be|contain|include)|\bno (ai|llm)[- ](generated|written|assisted)|\bnot (use|using) (ai|llms?))")
+AI_QUALIFIED = re.compile(r"(?i)(low[- ]quality|low[- ]effort|unreviewed|without (review|understanding|disclos|testing|human)|"
+                          r"undisclosed|spam|slop|blindly|\bmass\b|fully|purely|entirely|wholly|unedited|copy[- ]paste|not (understand|reviewed))")
+AI_DISCLOSE = re.compile(r"(?i)(disclos\w*|\b(must|should|please) (clearly )?(be )?(mention|state|indicate|note|declare|say|tell|flag|label|mark)|"
+                         r"\bdeclare\b|\btransparen\w*|\btick\b|check the box|let us know|\bmark(ed)? (it|your pr|as)|\bassisted-by\b|\bco-authored-by\b.{0,40}\bai\b)")
+AI_OWN_WORDS = re.compile(r"(?i)(own words|written by (you|a human|yourself|hand)|write (it|them|this|the (pr|description|text)) yourself|"
+                          r"not (be )?(written|generated) by (an? )?(ai|llm|chat ?gpt|tool)|human[- ]written|in your words)")
+
+CLA_RX = re.compile(r"(?i)\b(CLA|contributor license agreement|cla[- ]assistant|easycla)\b")
+DCO_RX = re.compile(r"(?i)\b(DCO|developer certificate of origin|signed-off-by|sign[- ]off your commits|git commit -s)\b")
+CLAIM_RULE_RX = re.compile(r"(?i)((ask|request|wait) (to be|for (an? )?(maintainer )?to) assign|\b(must|should|need to|needs to) be assigned|"
+                           r"get (yourself )?assigned|be assigned (to the issue )?before|comment on the issue (first|before|to let)|"
+                           r"(open|create|file) an issue (first|before)|discuss\w* .{0,40}before (starting|opening|submitting|working|you start)|"
+                           r"(wait|waiting) (for|until) .{0,40}(approv|assign|confirm|triag)|issues? (must|should) be (approved|triaged|accepted|labell?ed))")
+CLOSED_RX = re.compile(r"(?i)((not|no longer) (currently )?(accept|accepting|taking|reviewing) (any )?(external |outside |public |community |unsolicited |new )?"
+                       r"(contributions|pull requests|prs|code contributions)|pull requests (from|by) (non-?members|external|outside|the community) "
+                       r"(will be|are) (closed|automatically closed|not)|we (do not|don'?t) (accept|merge) (external |outside |community )?(prs|pull requests|contributions))")
+VOUCH_RX = re.compile(r"(?i)(\bvouch\w*|\binvite[- ]only\b|must be (approved|invited) (by a maintainer )?before (contributing|opening|you))")
+WIN_RX = re.compile(r"(?i)(windows (is )?(not|isn'?t) (officially )?supported|not supported on windows|does(n'?t| not) (work|run) (well )?on windows|"
+                    r"(use|using|requires?|recommend\w*|need|via|install) (wsl|wsl2)\b|\bwsl2\b|linux or mac ?os|mac ?os or linux|linux/mac|mac/linux|"
+                    r"unix[- ]like (system|os|environment)|only (supported|works|runs) on (linux|mac))")
+
+CLAIM_RX = re.compile(r"(?im)(^\s*/(assign|take|claim)\b|\b(can|could|may) i (please )?(work on|take|pick up|tackle|try|grab|handle|fix|attempt|be assigned|have)\b|"
+                      r"\bi('d| would) (like|love|be happy|be glad|want) to (work on|take|tackle|pick up|fix|handle|contribute|attempt|try|help)\b|"
+                      r"\bi('ll| will| can) (take|work on|pick up|fix|handle|tackle|attempt) (this|it|that)\b|\bassign (this |it )?(issue )?(to )?me\b|"
+                      r"\bplease assign\b|\bi('m| am) (currently |now |already )?(working on|looking into|taking|on) (this|it|a fix|a pr)\b|"
+                      r"\bworking on (a )?(fix|pr|patch)\b|\bi('ve| have) (opened|submitted|raised|created|sent|made) (a |the )?(pr|pull request)\b|"
+                      r"\b(pr|pull request|fix) (is )?(incoming|on the way|coming soon)\b|\bi('d| would) like to be assigned\b)")
+NO_ASSIGN_RX = re.compile(r"(?i)(no need to ask|don'?t need to ask|we don'?t (usually )?assign|we do not assign|just (open|submit|send) (a )?(pr|pull request)|"
+                          r"first (pr|pull request) (wins|gets merged)|no need to be assigned)")
+GOAHEAD_RX = re.compile(r"(?i)\b(go (for it|ahead)|assigned( to you)?|sure[,!. ]|feel free|it'?s yours|all yours)\b")
+WELCOME_RX = re.compile(r"(?i)(\b(prs?|pull requests?|contributions?|patch(es)?) (are |is |would be |will be |always )?(very |more than |most )?(welcome|welcomed|appreciated|accepted)\b|"
+                        r"\bfeel free to (open|submit|send|make|create|put up|raise) (a |an )?(pr|pull request|fix|patch)|"
+                        r"\bhappy to (accept|review|merge|take|look at) (a |an )?(pr|pull request|contribution|fix|patch)|"
+                        r"\bwould (accept|welcome|merge|review|take|love) (a |an )?(pr|pull request|fix|patch|contribution)\b|"
+                        r"\bopen to (a |an )?(pr|pull request|contributions?)\b|\b(want|like) to (open|submit|send) a (pr|pull request)\?|"
+                        r"\bpr for this would be\b|\bif (someone|anyone|you) (wants|want|would like) to (open|submit|send|make) a (pr|pull request))")
+BLOCK_RX = re.compile(r"(?i)(\bwon'?t fix\b|\bnot planned\b|\bworking as intended\b|\bby design\b|\bnot a bug\b|\bwe('re| are) not (going to|planning to)\b|"
+                      r"\bout of scope\b|\bneeds? (more )?(discussion|design|decision|rfc|proposal)\b|\bblocked (on|by)\b|\bon hold\b|"
+                      r"\bplease (don'?t|do not) (open|submit|work)\b|\bwe('ll| will) (handle|fix|take care of) (this|it) (internally|ourselves)\b|"
+                      r"\b(i'?m|i am|we'?re|we are) (already )?(working on|fixing) (this|it)\b)")
+OFFER_RX = re.compile(r"(?i)(\[x\][^\n]{0,100}(willing|happy|able|like|want|interested|submit|contribut|\bpr\b|pull request|fix)|"
+                      r"\b(i('m| am)?|i'?d|i would|i'?ll|i will|happy|willing|glad|able)\b[^.\n]{0,40}\b(submit|open|send|make|create|contribute|raise|put up|work on)\b"
+                      r"[^.\n]{0,25}\b(a |the |my )?(pr|pull request|fix|patch)\b|\bi can (work on|fix|take|submit) (this|it|a pr|a fix)\b)")
+
+HARD_BLOCK_LABEL = re.compile(r"(?i)(wont.?fix|won'?t.?fix|\binvalid\b|duplicate|\bblocked\b|on.?hold|not.?planned|declined|\bstale\b|frozen|do.?not.?merge)")
+SOFT_BLOCK_LABEL = re.compile(r"(?i)(needs?.?(design|discussion|decision|rfc|proposal|approval|consensus)|^question$|^discussion$|\bdiscussion\b|awaiting|waiting|\brfc\b)")
+INFO_LABEL = re.compile(r"(?i)(needs?.?(info|repro|reproduction|more.?info|feedback|author)|can'?t.?reproduce|cannot.?reproduce|unable.?to.?reproduce|incomplete)")
+TRIAGE_LABEL = re.compile(r"(?i)(needs?.?triage|\btriage\b|unconfirmed|untriaged|to.?verify|needs.?confirmation|status: ?new|pending.?triage)")
+WELCOME_LABEL = re.compile(r"(?i)(good.?first|first.?timers?|beginner|help.?wanted|contributions?.?welcome|pr.?welcome|prs.?welcome|accepting.?prs?|up.?for.?grabs|"
+                           r"community|low.?hanging|easy|starter|hacktoberfest)")
+GFI_LABEL = re.compile(r"(?i)(good.?first|first.?timers?|beginner|starter|easy)")
+LIST_LABEL = re.compile(r"(?i)(good.?first|first.?timers?|beginner|help.?wanted|contributions?.?welcome|prs?.?welcome|accepting.?prs?|up.?for.?grabs|"
+                        r"low.?hanging|^easy$|difficulty.?easy|good.?second)")
+NOT_LABEL = re.compile(r"(?i)(not|no)[ -]+(a )?good")
+BUG_LABEL = re.compile(r"(?i)(\bbug\b|defect|regression|crash|kind/bug|type: ?bug|t-bug)")
+BUG_TITLE = re.compile(r"(?i)\b(error|crash\w*|fails?|failing|failed|broken|bug|exception|regression|doesn'?t work|does not work|not working|"
+                       r"incorrect\w*|wrong|throws?|undefined|null|hangs?|freez\w*|leak\w*)\b")
+DOCS_RX = re.compile(r"(?i)(\bdocs?\b|documentation|readme|\btypo|spelling|\bguide\b|tutorial|\bexamples?\b|docstring)")
+REPRO_RX = re.compile(r"(?i)(steps to reproduce|reproduction|\brepro\b|minimal (example|reproduction|repro)|stackblitz|codesandbox|replit|playground|"
+                      r"to reproduce|traceback|stack ?trace|expected behaviou?r|actual behaviou?r|minimal reproducible)")
+S_LABEL = re.compile(r"(?i)(good.?first|first.?timers?|beginner|\beasy\b|starter|trivial|size[:/ -]?(xs|s|small)\b|effort[:/ -]?(low|small|xs)|"
+                     r"difficulty[:/ -]?(easy|low|beginner)|\bdocs?\b|documentation|typo)")
+L_LABEL = re.compile(r"(?i)(size[:/ -]?(l|xl|large)\b|effort[:/ -]?(high|large)|difficulty[:/ -]?(hard|high|advanced)|\bepic\b|\brfc\b|breaking|"
+                     r"refactor|architecture|performance|security|feature request)")
+S_TITLE = re.compile(r"(?i)\b(typo|spelling|readme|docs?|broken link|dead link|rename|wording|grammar|docstring|comment)\b")
+DEP_BOT = re.compile(r"(?i)^(dependabot|renovate|github-actions|pre-commit-ci|mergify|allcontributors|all-contributors|changeset-bot|"
+                     r"release-please|semantic-release|codecov|imgbot|snyk|greenkeeper|stale|google-cla|cla|sync|backport|lingui|crowdin|"
+                     r"weblate|transifex|pull|auto-?merge|update|bump|version|publish|deps|depfu|pyup|whitesource|mend|socket|"
+                     r"netlify|vercel|copybara|graphite|gitstream|linear|height|sourcery|codeflash)")
+CLA_BOT = re.compile(r"(?i)^(cla[-_]?(bot|assistant|checker|check)|claassistant|cla-checker-service|easycla|linux-foundation-easycla|"
+                     r"google-cla|googlebot|salesforce-cla|microsoft-cla|cla_assistant|cncf-cla|k8s-ci-robot)")
+NOT_AI_SUBJECT = re.compile(r"(?i)(\b(users?|accounts?|people|members?|individuals?) (who|that) .{0,120}\b(will be|are|get) (banned|blocked)|whether or not)")
+MERGED_ELSEWHERE_RX = re.compile(r"(?i)(gerrit review .{0,80}has been merged|has been (merged|landed|applied|cherry-picked) (in|into|as|via|on)\b|"
+                                 r"merged (manually|via|in|as) (commit|gerrit|[0-9a-f]{7})|landed (in|as) [0-9a-f]{7}|applied (in|as) [0-9a-f]{7}|"
+                                 r"\bthis (was|has been) (merged|landed) (in|via|as)\b|squashed and merged in)")
+GATE_RX = re.compile(r"(?i)(accepts? pull requests only for|only (accepts?|reviews?|considers?) (pull requests|prs) (for|on|that|from)|"
+                     r"(closing|close) (it|this( pull request| pr)?) automatically|automatically clos\w+|auto-?clos\w+ (this|pull requests|prs)|"
+                     r"isn'?t authori[sz]ed|not authori[sz]ed yet|must (reference|link|be linked to) an? (approved|accepted|triaged|existing) issue|"
+                     r"pull requests (from|by) (first-time|new|outside|external) contributors (are|will be) (closed|auto))")
+GATE_LABEL_RX = re.compile(r"(?i)(?:marked with the|labell?ed|the label|label)\s+[`'\"*]+([^`'\"*\n]{3,40})[`'\"*]+|[`'\"*]{1,2}([^`'\"*\n]{3,40})[`'\"*]{1,2}\s+label")
+
+
+def ai_term_rx():
+    return AI_TERM
+
+
+def sentences(text):
+    text = re.sub(r"<!--.*?-->", " ", text or "", flags=re.S)
+    parts = re.split(r"(?<=[.!?])\s+|\n\s*[-*+]\s+|\n{2,}|\n(?=#)", text)
+    return [re.sub(r"\s+", " ", p).strip() for p in parts if p and p.strip()]
+
+
+def classify_ai_policy(docs):
+    """docs: list of (source_name, text). Returns (policy, evidence, source)."""
+    found = {}
+    for src, text in docs:
+        if not text:
+            continue
+        for s in sentences(text):
+            if len(s) > 700 or not AI_TERM.search(s) or NOT_AI_SUBJECT.search(s):
+                continue
+            if AI_OWN_WORDS.search(s):
+                found.setdefault("Own words", (s, src))
+            if AI_BAN.search(s):
+                if AI_DISCLOSE.search(s) and re.search(r"(?i)(undisclosed|without disclos|not disclos|fail\w* to disclos)", s):
+                    found.setdefault("Disclosure required", (s, src))
+                elif AI_QUALIFIED.search(s):
+                    found.setdefault("Strict on low-effort AI", (s, src))
+                else:
+                    found.setdefault("Ban", (s, src))
+            elif AI_DISCLOSE.search(s):
+                found.setdefault("Disclosure required", (s, src))
+    for pol in ("Ban", "Own words", "Disclosure required", "Strict on low-effort AI"):
+        if pol in found:
+            s, src = found[pol]
+            return pol, s[:300], src
+    return "None found", "", ""
+
+
+def strip_template_noise(text):
+    text = re.sub(r"<!--.*?-->", " ", text or "", flags=re.S)
+    return "\n".join(l for l in text.splitlines() if "[ ]" not in l)
+
+
+# ----------------------------------------------------------------------------- profile
+
+MANIFESTS = ("package.json", "requirements.txt", "pyproject.toml", "go.mod", "Cargo.toml", "requirements-dev.txt")
+
+
+def parse_manifest(name, text):
+    deps = []
+    eco = None
+    try:
+        if name == "package.json":
+            eco = "npm"
+            j = json.loads(text)
+            deps = list((j.get("dependencies") or {}).keys()) + list((j.get("peerDependencies") or {}).keys())
+            dev = list((j.get("devDependencies") or {}).keys())
+            deps = [d for d in deps if not d.startswith("@types/")] + [d for d in dev if not d.startswith("@types/")][:10]
+        elif name.startswith("requirements"):
+            eco = "pypi"
+            for line in text.splitlines():
+                line = line.split("#")[0].strip()
+                if not line or line.startswith(("-", "git+", "http")):
+                    continue
+                m = re.match(r"([A-Za-z0-9_.\-]+)", line)
+                if m:
+                    deps.append(m.group(1).lower())
+        elif name == "pyproject.toml":
+            eco = "pypi"
+            try:
+                import tomllib
+                j = tomllib.loads(text)
+                for d in (j.get("project") or {}).get("dependencies") or []:
+                    m = re.match(r"([A-Za-z0-9_.\-]+)", d)
+                    if m:
+                        deps.append(m.group(1).lower())
+                poetry = ((j.get("tool") or {}).get("poetry") or {}).get("dependencies") or {}
+                deps += [k.lower() for k in poetry if k.lower() != "python"]
+            except Exception:
+                deps += [m.lower() for m in re.findall(r'^\s*"([A-Za-z0-9_.\-]+)[^"]*",?\s*$', text, flags=re.M)]
+        elif name == "go.mod":
+            eco = "go"
+            deps = re.findall(r"^\s*(?:require\s+)?(github\.com/[^\s]+)\s+v", text, flags=re.M)
+        elif name == "Cargo.toml":
+            eco = "crates"
+            sec = re.search(r"\[dependencies\](.*?)(\n\[|\Z)", text, flags=re.S)
+            if sec:
+                deps = re.findall(r"^\s*([A-Za-z0-9_\-]+)\s*=", sec.group(1), flags=re.M)
+    except Exception:
+        pass
+    return eco, deps
+
+
+def cmd_profile(a):
+    gh = client(a)
+    user = a.user
+    repos = gh.pages("/users/%s/repos" % user, {"type": "owner", "sort": "pushed"}, max_pages=2)
+    repos = [r for r in repos if not r.get("fork") and not r.get("archived")]
+    repos.sort(key=lambda r: r.get("pushed_at") or "", reverse=True)
+    repos = repos[: a.max_repos]
+    lang_bytes, deps = {}, {"npm": {}, "pypi": {}, "go": {}, "crates": {}}
+    for r in repos:
+        full = r["full_name"]
+        for k, v in (gh.get("/repos/%s/languages" % full) or {}).items():
+            lang_bytes[k] = lang_bytes.get(k, 0) + v
+        root = gh.get("/repos/%s/contents/" % full) or []
+        names = {x.get("name") for x in root if isinstance(x, dict)}
+        for m in MANIFESTS:
+            if m in names:
+                txt = gh.get_raw_file(*full.split("/"), m)
+                eco, ds = parse_manifest(m, txt or "")
+                for d in ds:
+                    if eco:
+                        deps[eco][d] = deps[eco].get(d, 0) + 1
+    total = sum(lang_bytes.values()) or 1
+    langs = sorted(lang_bytes.items(), key=lambda kv: -kv[1])
+    merged = gh.search_issues("is:pr author:%s is:merged -user:%s" % (user, user), sort="updated", per_page=100) if user else []
+    contrib = {}
+    for it in merged:
+        slug = "/".join(it["repository_url"].split("/")[-2:])
+        contrib[slug] = contrib.get(slug, 0) + 1
+    out = {
+        "github": user,
+        "repos_scanned": [r["full_name"] for r in repos],
+        "language_share_pct": {k: round(100.0 * v / total, 1) for k, v in langs[:12]},
+        "suggested_languages": {k: ("strong" if v / total >= 0.2 else "working" if v / total >= 0.07 else "basic") for k, v in langs[:6]},
+        "dependencies": {eco: [d for d, _ in sorted(v.items(), key=lambda kv: -kv[1])][:40] for eco, v in deps.items() if v},
+        "past_contrib_repos": sorted(contrib, key=lambda k: -contrib[k]),
+        "topics": sorted({t for r in repos for t in (r.get("topics") or [])}),
+    }
+    path = os.path.join(a.run, "github_profile.json")
+    jsave(path, out)
+    print(json.dumps(out, indent=1)[:4000])
+    print("\nwrote", path, "| calls:", gh.calls)
+
+
+# ----------------------------------------------------------------------------- discovery
+
+def cand_from_search_item(it, via):
+    repo = "/".join(it["repository_url"].split("/")[-2:])
+    return {
+        "repo": repo, "number": it["number"], "title": it.get("title"), "url": it.get("html_url"),
+        "found_via": [via], "labels_gh": [l.get("name") for l in it.get("labels") or []],
+        "created_at": it.get("created_at"), "updated_at": it.get("updated_at"), "comments": it.get("comments", 0),
+    }
+
+
+def list_labeled_issues(gh, repo, per_label=25, extra_bug=False):
+    labels = gh.pages("/repos/%s/labels" % repo, max_pages=3)
+    picked = [l["name"] for l in labels if LIST_LABEL.search(l.get("name", "")) and not NOT_LABEL.search(l.get("name", ""))]
+    picked = sorted(picked, key=lambda n: (0 if GFI_LABEL.search(n) else 1, len(n)))[:3]
+    if extra_bug and not picked:
+        picked = [l["name"] for l in labels if re.fullmatch(r"(?i)(type: ?|kind/|t-|🐛 ?)?bug", l.get("name", ""))][:1]
+    out = []
+    for name in picked:
+        items = gh.get("/repos/%s/issues" % repo, {"state": "open", "labels": name, "sort": "updated", "direction": "desc", "per_page": per_label}) or []
+        for it in items:
+            if it.get("pull_request") or it.get("assignee") or it.get("assignees"):
+                continue
+            c = {
+                "repo": repo, "number": it["number"], "title": it.get("title"), "url": it.get("html_url"),
+                "found_via": ["label '%s' in %s" % (name, repo)], "labels_gh": [l.get("name") for l in it.get("labels") or []],
+                "created_at": it.get("created_at"), "updated_at": it.get("updated_at"), "comments": it.get("comments", 0),
+            }
+            out.append(c)
+    return out, picked
+
+
+def resolve_dep(gh, eco, name, cache):
+    key = "%s:%s" % (eco, name)
+    if key in cache:
+        return cache[key]
+    slug = None
+    try:
+        if eco == "npm":
+            j = gh.get("https://registry.npmjs.org/%s/latest" % urllib.parse.quote(name, safe="@/"), use_cache=False) or {}
+            r = j.get("repository")
+            slug = gh_slug(r.get("url") if isinstance(r, dict) else r) or gh_slug(j.get("homepage") or "")
+        elif eco == "pypi":
+            j = gh.get("https://pypi.org/pypi/%s/json" % urllib.parse.quote(name), use_cache=False) or {}
+            info = j.get("info") or {}
+            urls = list((info.get("project_urls") or {}).values()) + [info.get("home_page") or ""]
+            for u in urls:
+                slug = gh_slug(u or "")
+                if slug:
+                    break
+        elif eco == "go":
+            slug = gh_slug("https://" + name)
+        elif eco == "crates":
+            j = gh.get("https://crates.io/api/v1/crates/%s" % urllib.parse.quote(name), use_cache=False) or {}
+            slug = gh_slug(((j.get("crate") or {}).get("repository")) or "")
+    except Exception as e:
+        log("  could not resolve", key, e)
+    cache[key] = slug
+    return slug
+
+
+def load_program_data(run):
+    return jload(os.path.join(run, "programs.json")) or jload(os.path.join(REF, "programs.json"), {"programs": []})
+
+
+def fetch_program_orgs(gh, profile):
+    """GitHub owners that took part in GSoC (latest year with data) or CNCF LFX Mentorship (recent terms)."""
+    orgs = {}
+    year = NOW.year
+    gsoc = None
+    for y in (year + 1, year, year - 1):
+        gsoc = gh.get("https://summerofcode.withgoogle.com/api/program/%d/organizations/" % y)
+        if gsoc:
+            break
+    wanted = {k.lower() for k in profile["languages"]} | {k.lower() for k in profile["keywords"]}
+    wanted |= {"javascript" if w == "typescript" else w for w in wanted}
+    for o in gsoc or []:
+        slug = gh_slug(o.get("source_code") or "")
+        owner = (slug or "").split("/")[0] or (re.search(r"github\.com/([A-Za-z0-9_.-]+)/?$", o.get("source_code") or "") or [None, None])[1]
+        if not owner:
+            continue
+        tags = {t.lower() for t in (o.get("tech_tags") or [])}
+        orgs.setdefault(owner.lower(), {"owner": owner, "programs": set(), "tags": set(), "name": o.get("name"), "match": 0})
+        orgs[owner.lower()]["programs"].add("GSoC (%s org)" % y)
+        orgs[owner.lower()]["tags"] |= tags
+        # rank by how many of the user's languages/frameworks the org lists; languages alone are weak evidence
+        langs_l = {k.lower() for k in profile["languages"]}
+        hits = tags & wanted
+        orgs[owner.lower()]["match"] = len(hits) + 2 * len(hits - langs_l - {"javascript"})
+    # CNCF LFX Mentorship: GitHub links in recent term READMEs
+    for path in sorted(gh.get("/repos/cncf/mentoring/contents/programs/lfx-mentorship") or [], key=lambda x: x.get("name", ""), reverse=True)[:2]:
+        if not re.fullmatch(r"\d{4}", path.get("name", "")):
+            continue
+        for term in gh.get("/repos/cncf/mentoring/contents/programs/lfx-mentorship/%s" % path["name"]) or []:
+            txt = gh.get_raw_file("cncf", "mentoring", "programs/lfx-mentorship/%s/%s/README.md" % (path["name"], term.get("name"))) or ""
+            for owner in set(re.findall(r"github\.com/([A-Za-z0-9_.-]+)/[A-Za-z0-9_.-]+/(?:issues|pull|discussions)", txt)):
+                if owner.lower() == "cncf":
+                    continue
+                orgs.setdefault(owner.lower(), {"owner": owner, "programs": set(), "tags": set(), "name": owner, "match": 0})
+                orgs[owner.lower()]["programs"].add("LFX Mentorship (CNCF)")
+                # CNCF projects are mostly Go; count them as a match only if the user lists Go
+                if "go" in {k.lower() for k in profile["languages"]}:
+                    orgs[owner.lower()]["match"] = max(orgs[owner.lower()]["match"], 2)
+    for v in orgs.values():
+        v["programs"] = sorted(v["programs"])
+        v["tags"] = sorted(v["tags"])
+    return orgs
+
+
+def cmd_discover(a):
+    gh = client(a)
+    profile = load_profile(a.run)
+    langs = ranked_languages(profile)
+    src = a.source
+    cands, queries, notes = [], [], []
+    pages = 1 if not gh.authed else a.pages
+    upd = day(60)
+    if src == "labels":
+        # one query per language: comma-separated labels are OR-ed by GitHub search
+        for lang in langs:
+            q = 'is:issue is:open no:assignee -linked:pr archived:false %s label:"good first issue","help wanted" updated:>=%s' % (qlang(lang), upd)
+            queries.append(q)
+            for it in gh.search_issues(q, sort="updated", per_page=100, max_pages=pages):
+                names = [l.get("name", "") for l in it.get("labels") or []]
+                lab = "good first issue" if any(GFI_LABEL.search(n) for n in names) else "help wanted"
+                cands.append(cand_from_search_item(it, "label %s · %s" % (lab, lang)))
+    elif src == "welcome":
+        # GitHub allows up to 5 OR operators per query; in:comments searches are expensive, so keep them few
+        groups = ['"PRs welcome" OR "PR welcome" OR "pull requests welcome" OR "PR would be welcome"',
+                  '"happy to accept a PR" OR "would accept a PR" OR "happy to review a PR" OR "contributions welcome"']
+        for lang in langs[:3]:
+            for ph in groups[: (2 if gh.authed else 1)]:
+                q = "%s in:comments is:issue is:open no:assignee -linked:pr archived:false %s updated:>=%s" % (ph, qlang(lang), day(120))
+                queries.append(q)
+                for it in gh.search_issues(q, sort="updated", per_page=50, max_pages=1):
+                    cands.append(cand_from_search_item(it, "'PRs welcome'-style comment · %s" % lang))
+    elif src == "repos":
+        seen = set()
+        for lang in langs[:3]:
+            for qual, sort in (("good-first-issues:>=3", "stars"), ("help-wanted-issues:>=3", "updated")):
+                q = "%s stars:>=%d %s pushed:>=%s archived:false" % (qlang(lang), max(profile["min_stars"], 500), qual, day(30))
+                queries.append(q + " sort:" + sort)
+                for r in gh.search_repos(q, sort=sort, per_page=a.per_query, max_pages=1):
+                    if r["full_name"] in seen:
+                        continue
+                    seen.add(r["full_name"])
+        for repo in list(seen)[: a.max_repos]:
+            got, picked = list_labeled_issues(gh, repo, per_label=15)
+            cands += got
+    elif src == "deps":
+        cache = jload(os.path.join(a.run, "deps_resolved.json"), {})
+        slugs = {}
+        for eco, names in (profile.get("dependencies") or {}).items():
+            for n in names[: a.max_repos]:
+                s = resolve_dep(gh, eco, n, cache)
+                if s:
+                    slugs.setdefault(s, []).append("%s:%s" % (eco, n))
+        jsave(os.path.join(a.run, "deps_resolved.json"), cache)
+        notes.append("resolved %d dependencies to %d GitHub repos" % (sum(len(v) for v in slugs.values()), len(slugs)))
+        for slug, via in list(slugs.items())[: a.max_repos]:
+            info = gh.get("/repos/%s" % slug)
+            if not info or info.get("archived") or not info.get("has_issues"):
+                continue
+            full = info["full_name"]
+            got, picked = list_labeled_issues(gh, full, per_label=15, extra_bug=True)
+            for c in got:
+                c["found_via"] = ["you depend on %s (%s)" % (", ".join(via[:2]), c["found_via"][0])]
+                c["dep"] = True
+            cands += got
+    elif src == "programs":
+        orgs = fetch_program_orgs(gh, profile)
+        jsave(os.path.join(a.run, "program_orgs.json"), orgs)
+        matched = sorted([v for v in orgs.values() if v["match"] >= 2], key=lambda v: -v["match"])
+        notes.append("%d program orgs found, %d match your stack; searching the top %d" % (len(orgs), len(matched), min(len(matched), a.max_repos)))
+        for o in matched[: a.max_repos]:
+            q = 'org:%s is:issue is:open no:assignee -linked:pr archived:false label:"good first issue" updated:>=%s' % (o["owner"], day(120))
+            queries.append(q)
+            for it in gh.search_issues(q, sort="updated", per_page=20, max_pages=1):
+                c = cand_from_search_item(it, "program org: %s" % ", ".join(o["programs"]))
+                cands.append(c)
+    elif src == "targets":
+        for repo in profile.get("target_repos") or []:
+            got, picked = list_labeled_issues(gh, repo, per_label=30, extra_bug=True)
+            if not got:
+                for it in gh.get("/repos/%s/issues" % repo, {"state": "open", "sort": "created", "direction": "desc", "per_page": 40}) or []:
+                    if it.get("pull_request") or it.get("assignee"):
+                        continue
+                    got.append({"repo": repo, "number": it["number"], "title": it.get("title"), "url": it.get("html_url"),
+                                "found_via": ["target repo %s (recent issue)" % repo], "labels_gh": [l.get("name") for l in it.get("labels") or []],
+                                "created_at": it.get("created_at"), "updated_at": it.get("updated_at"), "comments": it.get("comments", 0)})
+            cands += got
+    else:
+        sys.exit("unknown source " + src)
+    uniq = {}
+    for c in cands:
+        k = "%s#%s" % (c["repo"].lower(), c["number"])
+        if k in uniq:
+            uniq[k]["found_via"] = sorted(set(uniq[k]["found_via"]) | set(c["found_via"]))
+        else:
+            uniq[k] = c
+    out = {"source": src, "generated": NOW.isoformat(), "queries": queries, "notes": notes, "candidates": list(uniq.values())}
+    path = os.path.join(a.run, "discover_%s.json" % src)
+    jsave(path, out)
+    print("%s: %d candidates from %d queries -> %s | calls %s" % (src, len(uniq), len(queries), path, gh.calls))
+
+
+# ----------------------------------------------------------------------------- repo health
+
+PR_HEALTH_Q = """
+query($q:String!) {
+  search(query:$q, type:ISSUE, first:50) {
+    issueCount
+    nodes {
+      ... on PullRequest {
+        number createdAt closedAt mergedAt state isDraft authorAssociation
+        author { login __typename }
+        comments(first: 10) { nodes { author { login __typename } authorAssociation createdAt body } }
+        lastComments: comments(last: 3) { nodes { author { login __typename } authorAssociation body } }
+        reviews(first: 8) { nodes { author { login __typename } authorAssociation createdAt } }
+      }
+    }
+  }
+}"""
+
+ISSUE_HEALTH_Q = """
+query($q:String!) {
+  search(query:$q, type:ISSUE, first:50) {
+    issueCount
+    nodes {
+      ... on Issue {
+        number createdAt closedAt state authorAssociation
+        author { login __typename }
+        comments(first: 8) { nodes { author { login __typename } authorAssociation createdAt } }
+        timelineItems(first: 6, itemTypes: [CROSS_REFERENCED_EVENT, CONNECTED_EVENT]) {
+          nodes {
+            __typename
+            ... on CrossReferencedEvent { createdAt source { __typename ... on PullRequest { createdAt authorAssociation author { login __typename } repository { nameWithOwner } } } }
+            ... on ConnectedEvent { createdAt subject { __typename ... on PullRequest { createdAt authorAssociation author { login __typename } repository { nameWithOwner } } } }
+          }
+        }
+      }
+    }
+  }
+}"""
+
+
+def is_bot(author):
+    if not author:
+        return True  # ghost
+    return author.get("__typename") == "Bot" or (author.get("login") or "").endswith("[bot]")
+
+
+def bot_name(author):
+    return re.sub(r"\[bot\]$", "", (author or {}).get("login") or "ghost")
+
+
+def first_insider(node, created):
+    ts_list = []
+    for conn in ("comments", "reviews"):
+        for c in ((node.get(conn) or {}).get("nodes") or []):
+            if c.get("authorAssociation") in INSIDER and not is_bot(c.get("author")) and \
+                    (c.get("author") or {}).get("login") != (node.get("author") or {}).get("login"):
+                t = ts(c.get("createdAt"))
+                if t:
+                    ts_list.append(t)
+    if node.get("mergedAt"):
+        ts_list.append(ts(node["mergedAt"]))
+    if not ts_list:
+        return None
+    return (min(ts_list) - created).total_seconds() / 3600.0
+
+
+def repo_docs(gh, full):
+    """Fetch the contributor-facing docs once. Returns dict of name -> text plus file listings."""
+    owner, name = full.split("/")
+    root = gh.get("/repos/%s/contents/" % full) or []
+    dotgh = gh.get("/repos/%s/contents/.github" % full) or []
+    docs_dir = gh.get("/repos/%s/contents/docs" % full) or []
+    names = {x.get("name"): x.get("path") for x in root if isinstance(x, dict)}
+    gh_names = {x.get("name"): x.get("path") for x in dotgh if isinstance(x, dict)}
+    doc_names = {x.get("name"): x.get("path") for x in docs_dir if isinstance(x, dict)}
+    out = {"_root": sorted(names), "_dotgithub": sorted(gh_names), "_files": {}}
+
+    def grab(label, path):
+        if path and label not in out["_files"]:
+            txt = gh.get_raw_file(owner, name, path)
+            if txt:
+                out["_files"][label] = (path, txt[:200000])
+
+    for cands, label in ((["CONTRIBUTING.md", "CONTRIBUTING.rst", "CONTRIBUTING", "contributing.md", "CONTRIBUTING.txt"], "contributing"),
+                         (["pull_request_template.md", "PULL_REQUEST_TEMPLATE.md", "PULL_REQUEST_TEMPLATE"], "pr_template")):
+        for c in cands:
+            p = gh_names.get(c) or names.get(c) or doc_names.get(c)
+            if p:
+                grab(label, p)
+                break
+    for listing in (names, gh_names, doc_names):
+        for n, p in listing.items():
+            if re.search(r"(?i)^(ai[-_ ]?(policy|usage|contributions?|guidelines?)|llm[-_ ]?policy|ai\.md|generative[-_]ai)", n or ""):
+                grab("ai_policy", p)
+    if "PULL_REQUEST_TEMPLATE" in gh_names and "pr_template" not in out["_files"]:
+        sub = gh.get("/repos/%s/contents/.github/PULL_REQUEST_TEMPLATE" % full) or []
+        for x in sub[:1]:
+            grab("pr_template", x.get("path"))
+    for n in ("README.md", "README.rst", "README"):
+        if n in names:
+            grab("readme", names[n])
+            break
+    for n in ("dco.yml", "dco.yaml"):
+        if n in gh_names:
+            out["_files"]["dco_config"] = (gh_names[n], "dco")
+    wf = gh.get("/repos/%s/contents/.github/workflows" % full) or []
+    out["_workflows"] = [x.get("name") for x in wf if isinstance(x, dict)]
+    return out
+
+
+def setup_estimate(info, root, profile):
+    r = set(root)
+    tools, disk = [], 0.0
+    size_gb = (info.get("size") or 0) / 1024.0 / 1024.0
+    disk += size_gb * 1.6
+    mono = bool(r & {"turbo.json", "nx.json", "pnpm-workspace.yaml", "lerna.json", "rush.json"})
+    if "package.json" in r:
+        pm = "pnpm" if "pnpm-lock.yaml" in r else "yarn" if "yarn.lock" in r else "bun" if ({"bun.lockb", "bun.lock"} & r) else "npm"
+        tools.append("Node/%s%s" % (pm, " monorepo" if mono else ""))
+        disk += 2.5 if mono else 0.8
+    if r & {"pyproject.toml", "setup.py", "requirements.txt", "setup.cfg", "uv.lock", "poetry.lock"}:
+        tools.append("Python" + (" (uv)" if "uv.lock" in r else " (poetry)" if "poetry.lock" in r else ""))
+        disk += 0.8
+    if "Cargo.toml" in r:
+        tools.append("Rust")
+        disk += 3.0
+    if "go.mod" in r:
+        tools.append("Go")
+        disk += 1.0
+    if r & {"pom.xml", "build.gradle", "build.gradle.kts", "gradlew"}:
+        tools.append("JVM")
+        disk += 1.5
+    if r & {"CMakeLists.txt", "meson.build", "configure.ac"}:
+        tools.append("C/C++ build")
+        disk += 2.0
+    if r & {"Gemfile"}:
+        tools.append("Ruby")
+        disk += 0.5
+    if r & {"composer.json"}:
+        tools.append("PHP")
+        disk += 0.5
+    docker = bool(r & {"docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"})
+    if docker:
+        tools.append("Docker Compose")
+        disk += 2.0
+    if ".devcontainer" in r:
+        tools.append("devcontainer")
+    if "flake.nix" in r:
+        tools.append("Nix")
+    disk = round(max(disk, 0.3), 1)
+    level = "High" if disk > 6 or (mono and docker) or len([t for t in tools if t not in ("devcontainer", "Nix")]) >= 4 else \
+        "Medium" if disk > 2 or mono or docker else "Low"
+    return tools, disk, level, mono
+
+
+def repo_health(gh, full, profile, field_notes):
+    info = gh.get("/repos/%s" % full)
+    if not info:
+        return {"repo": full, "error": "not found"}
+    full = info["full_name"]
+    h = {
+        "repo": full, "url": info.get("html_url"), "stars": info.get("stargazers_count", 0), "forks": info.get("forks_count", 0),
+        "language": info.get("language"), "description": (info.get("description") or "")[:300], "topics": info.get("topics") or [],
+        "default_branch": info.get("default_branch"), "archived": info.get("archived"), "size_mb": round((info.get("size") or 0) / 1024.0, 1),
+        "license": ((info.get("license") or {}).get("spdx_id")) or "", "pushed_at": info.get("pushed_at"), "owner_type": (info.get("owner") or {}).get("type"),
+        "checked_at": NOW.date().isoformat(), "field_notes": [n for n in field_notes if n["repo"].lower() == full.lower()],
+    }
+    # ---------- PR + issue samples (GraphQL), three sub-windows spread over the last 90 days
+    windows = [(90, 60), (60, 30), (30, 7)]
+    prs, issues, total_prs = [], [], 0
+    if gh.authed:
+        for lo, hi in windows:
+            d = gh.graphql(PR_HEALTH_Q, {"q": "repo:%s is:pr created:%s..%s sort:created-desc" % (full, day(lo), day(hi))})
+            s = (d or {}).get("search") or {}
+            total_prs += s.get("issueCount") or 0
+            prs += [n for n in s.get("nodes") or [] if n]
+        for lo, hi in ((60, 30), (30, 3)):
+            d = gh.graphql(ISSUE_HEALTH_Q, {"q": "repo:%s is:issue created:%s..%s sort:created-desc" % (full, day(lo), day(hi))})
+            issues += [n for n in ((d or {}).get("search") or {}).get("nodes") or [] if n]
+    else:
+        for p in gh.get("/repos/%s/pulls" % full, {"state": "all", "sort": "created", "direction": "desc", "per_page": 100}) or []:
+            if days_ago(p.get("created_at")) and 7 <= days_ago(p["created_at"]) <= 90:
+                prs.append({"number": p["number"], "createdAt": p["created_at"], "closedAt": p.get("closed_at"), "mergedAt": p.get("merged_at"),
+                            "state": "MERGED" if p.get("merged_at") else (p.get("state") or "").upper(), "authorAssociation": p.get("author_association"),
+                            "author": {"login": (p.get("user") or {}).get("login"), "__typename": "Bot" if (p.get("user") or {}).get("type") == "Bot" else "User"}})
+        total_prs = len(prs)
+    outside = [p for p in prs if p.get("authorAssociation") not in INSIDER and not is_bot(p.get("author"))]
+    bots = [p for p in prs if is_bot(p.get("author"))]
+    agent_bots = [p for p in bots if not DEP_BOT.search(bot_name(p.get("author")))]
+
+    def staff_comments(p):
+        for conn in ("comments", "lastComments"):
+            for c in ((p.get(conn) or {}).get("nodes") or []):
+                if c.get("authorAssociation") in INSIDER or is_bot(c.get("author")):
+                    yield c.get("body") or ""
+    merged, closed_un, gated, elsewhere = [], [], [], 0
+    gate_quotes = []
+    for p in outside:
+        if p.get("mergedAt"):
+            merged.append(p)
+        elif p.get("state") == "CLOSED":
+            bodies = list(staff_comments(p))
+            if any(MERGED_ELSEWHERE_RX.search(b) for b in bodies):
+                merged.append(p)  # merged via Gerrit / a maintainer's commit, then closed on GitHub
+                elsewhere += 1
+                continue
+            g = next((b for b in bodies if GATE_RX.search(b)), None)
+            if g:
+                gated.append(p)
+                gate_quotes.append(g)
+            else:
+                closed_un.append(p)
+    open_ = [p for p in outside if p.get("state") == "OPEN"]
+    decided = len(merged) + len(closed_un)
+    gate_rule, gate_label = "", ""
+    if len(gated) >= 2:
+        q = gate_quotes[0]
+        gate_rule = sentence_around(re.sub(r"<!--.*?-->", " ", q, flags=re.S), GATE_RX.search(re.sub(r"<!--.*?-->", " ", q, flags=re.S)), 240)
+        lm = GATE_LABEL_RX.search(q)
+        gate_label = ((lm.group(1) or lm.group(2)) if lm else "").strip()
+    h.update({
+        "prs_sampled": len(prs), "prs_total_90d": total_prs, "outside_prs": len(outside), "merged": len(merged), "closed_unmerged": len(closed_un),
+        "merged_elsewhere": elsewhere, "auto_closed_by_gate": len(gated), "gate_rule": gate_rule, "gate_label": gate_label,
+        "open": len(open_), "merge_rate": round(len(merged) / decided, 2) if decided >= 3 else None,
+        "insider_prs": len([p for p in prs if p.get("authorAssociation") in INSIDER and not is_bot(p.get("author"))]),
+        "bot_prs": len(bots), "agent_bot_prs": len(agent_bots),
+        "bot_names": sorted({bot_name(p.get("author")) for p in agent_bots})[:6],
+    })
+    # ---------- time to first maintainer response (outside PRs + outside issues)
+    waits, answered7, eligible7 = [], 0, 0
+    for n in outside + [i for i in issues if i.get("authorAssociation") not in INSIDER and not is_bot(i.get("author"))]:
+        created = ts(n.get("createdAt"))
+        if not created:
+            continue
+        w = first_insider(n, created)
+        if w is not None and w >= 0:
+            waits.append(w)
+        if days_ago(created) >= 7:
+            eligible7 += 1
+            if w is not None and w <= 168:
+                answered7 += 1
+    h["ttfr_median_h"] = round(statistics.median(waits), 1) if len(waits) >= 3 else None
+    h["ttfr_n"] = len(waits)
+    h["answered_7d_pct"] = round(100.0 * answered7 / eligible7) if eligible7 >= 5 and gh.authed else None
+    # ---------- fresh-issue race: share of new issues that got a same-repo PR within 24h
+    fast, by = 0, {"insider": 0, "outside": 0, "bot": 0}
+    for i in issues:
+        created = ts(i.get("createdAt"))
+        for t in ((i.get("timelineItems") or {}).get("nodes") or []):
+            pr = t.get("source") or t.get("subject") or {}
+            if pr.get("__typename") != "PullRequest" or ((pr.get("repository") or {}).get("nameWithOwner") or "").lower() != full.lower():
+                continue
+            pt = ts(pr.get("createdAt"))
+            if pt and created and 0 <= (pt - created).total_seconds() <= 86400:
+                fast += 1
+                who = "bot" if is_bot(pr.get("author")) else "insider" if pr.get("authorAssociation") in INSIDER else "outside"
+                by[who] += 1
+                break
+    h["fresh_issue_n"] = len(issues)
+    h["fresh_issue_pr24_pct"] = round(100.0 * fast / len(issues)) if len(issues) >= 10 else None
+    h["fresh_pr_by"] = by
+    # ---------- docs: AI policy, CLA/DCO, claim rules, closed-to-outsiders, Windows
+    docs = repo_docs(gh, full)
+    files = docs["_files"]
+    texts = [(lbl + ":" + p, t) for lbl, (p, t) in files.items() if lbl != "dco_config"]
+    pol, ev, src = classify_ai_policy([x for x in texts if not x[0].startswith("readme")] + [x for x in texts if x[0].startswith("readme")])
+    agents_md = [n for n in docs["_root"] if n in ("AGENTS.md", "CLAUDE.md", ".cursorrules", ".cursor", "GEMINI.md", ".windsurfrules")] + \
+                (["copilot-instructions.md"] if "copilot-instructions.md" in docs["_dotgithub"] else [])
+    if pol == "None found" and agents_md:
+        pol, ev, src = "AI-friendly", "Repo ships agent instructions: " + ", ".join(agents_md), "root"
+    fn_kinds = {n["kind"] for n in h["field_notes"]}
+    if pol in ("None found", "AI-friendly", "Strict on low-effort AI"):
+        if "ai_ban" in fn_kinds:
+            pol, ev, src = "Ban", "Field note (%s): %s — not found in repo files, re-check" % (h["field_notes"][0]["observed"], [n for n in h["field_notes"] if n["kind"] == "ai_ban"][0]["note"]), "field_notes"
+        elif "ai_disclosure" in fn_kinds:
+            pol, ev, src = "Disclosure required", "Field note: %s — not found in repo files, re-check" % [n for n in h["field_notes"] if n["kind"] == "ai_disclosure"][0]["note"], "field_notes"
+    h.update({"ai_policy": pol, "ai_evidence": ev, "ai_source": src, "agent_files": agents_md})
+    contrib_txt = "\n".join(t for (lbl, (p, t)) in files.items() if lbl in ("contributing", "pr_template", "ai_policy"))
+    all_txt = contrib_txt + "\n" + (files.get("readme", ("", ""))[1][:60000])
+    cla_bot = sorted({(c.get("author") or {}).get("login") for p in prs for c in ((p.get("comments") or {}).get("nodes") or [])
+                      if is_bot(c.get("author")) and CLA_BOT.search((c.get("author") or {}).get("login") or "")} - {None})
+    cla = bool(CLA_RX.search(contrib_txt)) or bool(cla_bot)
+    dco = bool(DCO_RX.search(contrib_txt)) or "dco_config" in files or any("dco" in (w or "").lower() for w in docs["_workflows"])
+    h["cla"] = "CLA + DCO" if cla and dco else "CLA" if cla else "DCO (sign-off)" if dco else "None found"
+    h["cla_evidence"] = ("CLA bot on PRs: " + ", ".join(cla_bot)) if cla_bot else ""
+    m = CLAIM_RULE_RX.search(contrib_txt)
+    h["claim_rule"] = sentence_around(contrib_txt, m) if m else ""
+    h["pr_template"] = files.get("pr_template", ("", ""))[0]
+    h["pr_template_checkboxes"] = len(re.findall(r"- \[ \]", files.get("pr_template", ("", ""))[1]))
+    h["contributing"] = files.get("contributing", ("", ""))[0]
+    h["workflows"] = docs["_workflows"][:15]
+    tools, disk, level, mono = setup_estimate(info, docs["_root"], profile)
+    h.update({"toolchain": tools, "disk_estimate_gb": disk, "setup_cost": level, "monorepo": mono})
+    wm = WIN_RX.search(all_txt)
+    win = sentence_around(all_txt, wm) if wm else ""
+    if not win and "windows" in fn_kinds:
+        win = "Field note: " + [n for n in h["field_notes"] if n["kind"] == "windows"][0]["note"]
+    h["windows_note"] = win
+    # accepts outside PRs?
+    cm = CLOSED_RX.search(contrib_txt + "\n" + all_txt[:20000])
+    vm = VOUCH_RX.search(contrib_txt)
+    if cm:
+        acc, aev = "No", "Docs: " + sentence_around(all_txt if cm.re.search(all_txt) else contrib_txt, CLOSED_RX.search(all_txt) or cm)
+    elif gate_rule:
+        acc = "Gated"
+        aev = "%d outside PRs auto-closed by a gate: \"%s\"%s" % (len(gated), gate_rule,
+                                                                  (" → the issue needs the '%s' label first" % gate_label) if gate_label else "")
+        if elsewhere:
+            aev += "; %d merged via an external review system" % elsewhere
+    elif vm or "vouch" in fn_kinds:
+        acc, aev = "Vouch needed", ("Docs: " + sentence_around(contrib_txt, vm)) if vm else "Field note: " + [n for n in h["field_notes"] if n["kind"] == "vouch"][0]["note"]
+    elif decided >= 6 and len(merged) == 0:
+        acc, aev = "No", "0 of %d decided outside PRs merged in the last 90 days" % decided
+    elif "closed" in fn_kinds and len(merged) < 2:
+        acc, aev = "No", "Field note (%s) + only %d outside PRs merged in 90 days" % ([n for n in h["field_notes"] if n["kind"] == "closed"][0]["observed"], len(merged))
+    elif len(merged) >= 2:
+        acc, aev = "Yes", "%d outside PRs merged in 90 days%s" % (len(merged), (" (%d via Gerrit/commit, closed on GitHub)" % elsewhere) if elsewhere else "")
+        if "closed" in fn_kinds:
+            aev += " (contradicts a Dec 2026 field note that it was closed — live data wins)"
+    else:
+        acc, aev = "Unclear", "Too few outside PRs to tell (%d decided)" % decided
+    h["accepts_outside"], h["accepts_evidence"] = acc, aev
+    # flags
+    bot_flag = h["agent_bot_prs"] >= 3 or "bot" in fn_kinds or (by["bot"] >= 2)
+    hot = (h["fresh_issue_pr24_pct"] or 0) >= 20 or (total_prs >= 600 and h["stars"] >= 20000)
+    h["bot_risk"] = bool(bot_flag)
+    h["bot_evidence"] = "; ".join(x for x in [
+        ("%d PRs by automation bots in sample: %s" % (h["agent_bot_prs"], ", ".join(h["bot_names"]))) if h["agent_bot_prs"] else "",
+        ("Field note: " + [n for n in h["field_notes"] if n["kind"] == "bot"][0]["note"]) if "bot" in fn_kinds else "",
+        ("%d fresh issues got a bot PR within 24h" % by["bot"]) if by["bot"] else ""] if x)
+    h["hot"] = bool(hot)
+    return h
+
+
+def sentence_around(text, m, width=220):
+    if not m:
+        return ""
+    s = max(0, text.rfind("\n", 0, m.start()) + 1, m.start() - width // 2)
+    e = text.find("\n", m.end())
+    e = min(e if e != -1 else len(text), m.end() + width // 2)
+    return re.sub(r"\s+", " ", text[s:e]).strip()[:width]
+
+
+# ----------------------------------------------------------------------------- issue details
+
+ISSUE_FIELDS = """
+  number title url state createdAt updatedAt closedAt
+  author { login __typename } authorAssociation
+  body
+  labels(first: 20) { nodes { name } }
+  assignees(first: 5) { nodes { login } }
+  comments(last: 40) { totalCount nodes { author { login __typename } authorAssociation body createdAt } }
+  closedByPullRequestsReferences(first: 10, includeClosedPrs: true) { nodes { number state url isDraft createdAt updatedAt author { login __typename } repository { nameWithOwner } } }
+  timelineItems(last: 60, itemTypes: [CROSS_REFERENCED_EVENT, CONNECTED_EVENT, ASSIGNED_EVENT, UNASSIGNED_EVENT, LABELED_EVENT]) {
+    nodes {
+      __typename
+      ... on CrossReferencedEvent { createdAt willCloseTarget source { __typename ... on PullRequest { number state url isDraft createdAt updatedAt author { login __typename } repository { nameWithOwner } } } }
+      ... on ConnectedEvent { createdAt subject { __typename ... on PullRequest { number state url isDraft createdAt updatedAt author { login __typename } repository { nameWithOwner } } } }
+      ... on AssignedEvent { createdAt assignee { __typename ... on User { login } } }
+      ... on UnassignedEvent { createdAt assignee { __typename ... on User { login } } }
+      ... on LabeledEvent { createdAt label { name } actor { login } }
+    }
+  }
+"""
+
+
+def fetch_issues_graphql(gh, full, numbers):
+    owner, name = full.split("/")
+    out = {}
+    for i in range(0, len(numbers), 8):
+        chunk = numbers[i:i + 8]
+        body = "\n".join("i%d: issue(number: %d) { %s }" % (n, n, ISSUE_FIELDS) for n in chunk)
+        q = "query($o:String!, $n:String!) { repository(owner:$o, name:$n) { %s } }" % body
+        d = gh.graphql(q, {"o": owner, "n": name})
+        repo = (d or {}).get("repository") or {}
+        for n in chunk:
+            if repo.get("i%d" % n):
+                out[n] = repo["i%d" % n]
+    return out
+
+
+def fetch_issue_rest(gh, full, n):
+    it = gh.get("/repos/%s/issues/%d" % (full, n))
+    if not it:
+        return None
+    comments = gh.get("/repos/%s/issues/%d/comments" % (full, n), {"per_page": 100}) or []
+    timeline = gh.get("/repos/%s/issues/%d/timeline" % (full, n), {"per_page": 100}) or []
+
+    def au(u):
+        return {"login": (u or {}).get("login"), "__typename": "Bot" if (u or {}).get("type") == "Bot" else "User"}
+    tl = []
+    for t in timeline:
+        ev = t.get("event")
+        if ev == "cross-referenced":
+            src = (t.get("source") or {}).get("issue") or {}
+            if src.get("pull_request"):
+                tl.append({"__typename": "CrossReferencedEvent", "createdAt": t.get("created_at"), "willCloseTarget": False,
+                           "source": {"__typename": "PullRequest", "number": src.get("number"),
+                                      "state": "MERGED" if (src.get("pull_request") or {}).get("merged_at") else (src.get("state") or "").upper(),
+                                      "url": src.get("html_url"), "isDraft": src.get("draft"), "createdAt": src.get("created_at"),
+                                      "updatedAt": src.get("updated_at"), "author": au(src.get("user")),
+                                      "repository": {"nameWithOwner": "/".join((src.get("repository_url") or "").split("/")[-2:])}}})
+        elif ev in ("assigned", "unassigned"):
+            tl.append({"__typename": "AssignedEvent" if ev == "assigned" else "UnassignedEvent", "createdAt": t.get("created_at"),
+                       "assignee": {"login": (t.get("assignee") or {}).get("login")}})
+        elif ev == "labeled":
+            tl.append({"__typename": "LabeledEvent", "createdAt": t.get("created_at"), "label": {"name": (t.get("label") or {}).get("name")},
+                       "actor": {"login": (t.get("actor") or {}).get("login")}})
+    return {
+        "number": it["number"], "title": it.get("title"), "url": it.get("html_url"), "state": (it.get("state") or "").upper(),
+        "createdAt": it.get("created_at"), "updatedAt": it.get("updated_at"), "author": au(it.get("user")),
+        "authorAssociation": it.get("author_association"), "body": it.get("body") or "",
+        "labels": {"nodes": [{"name": l.get("name")} for l in it.get("labels") or []]},
+        "assignees": {"nodes": [{"login": u.get("login")} for u in it.get("assignees") or []]},
+        "comments": {"totalCount": it.get("comments", 0), "nodes": [{"author": au(c.get("user")), "authorAssociation": c.get("author_association"),
+                                                                    "body": c.get("body") or "", "createdAt": c.get("created_at")} for c in comments]},
+        "closedByPullRequestsReferences": {"nodes": []}, "timelineItems": {"nodes": tl},
+    }
+
+
+# ----------------------------------------------------------------------------- scoring
+
+def kw_hits(profile, text):
+    hits = []
+    for k in profile["keywords"]:
+        k2 = k.lower().strip()
+        if k2 and re.search(r"(?<![a-z0-9])" + re.escape(k2) + r"(?![a-z0-9])", text):
+            hits.append(k)
+    return hits
+
+
+def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
+    full = h["repo"]
+    labels = [l["name"] for l in ((node.get("labels") or {}).get("nodes") or [])]
+    title = node.get("title") or c.get("title") or ""
+    body = node.get("body") or ""
+    created, updated = node.get("createdAt"), node.get("updatedAt")
+    age = days_ago(created) or 0
+    comments = (node.get("comments") or {}).get("nodes") or []
+    reporter = (node.get("author") or {}).get("login")
+    last_act = min([days_ago(x.get("createdAt")) for x in comments if x.get("createdAt")] + [age])
+    lab_txt = " ".join(labels)
+    is_bug = bool(BUG_LABEL.search(lab_txt)) or (bool(BUG_TITLE.search(title)) and not DOCS_RX.search(lab_txt))
+    is_docs = bool(re.search(r"(?i)\bdoc", lab_txt)) or bool(re.search(r"(?i)^\W*(docs?|documentation)\b|\b(typo|readme)\b", title))
+    pos, neg, labels_out, skip = [], [], [], None
+    claim_first = []
+
+    # ---- hard facts
+    if (node.get("state") or "OPEN") != "OPEN":
+        skip = "Issue is closed"
+    assignees = [a["login"] for a in ((node.get("assignees") or {}).get("nodes") or []) if a]
+    assigned_at = None
+    for t in ((node.get("timelineItems") or {}).get("nodes") or []):
+        if t.get("__typename") == "AssignedEvent":
+            assigned_at = t.get("createdAt")
+    # linked PRs
+    prs = {}
+
+    def add_pr(p, closing=False, at=None):
+        if not p or p.get("__typename", "PullRequest") != "PullRequest" or p.get("number") is None:
+            return
+        same = ((p.get("repository") or {}).get("nameWithOwner") or full).lower() == full.lower()
+        k = ((p.get("repository") or {}).get("nameWithOwner") or full) + "#" + str(p["number"])
+        cur = prs.get(k) or {"number": p["number"], "state": p.get("state"), "url": p.get("url"), "draft": p.get("isDraft"),
+                             "author": (p.get("author") or {}).get("login"), "bot": is_bot(p.get("author")), "same_repo": same,
+                             "updated_days": round(days_ago(p.get("updatedAt") or p.get("createdAt")) or 0), "closing": False}
+        cur["closing"] = cur["closing"] or bool(closing)
+        prs[k] = cur
+    for p in ((node.get("closedByPullRequestsReferences") or {}).get("nodes") or []):
+        add_pr(p, closing=True)
+    for t in ((node.get("timelineItems") or {}).get("nodes") or []):
+        if t.get("__typename") == "CrossReferencedEvent":
+            add_pr(t.get("source"), closing=t.get("willCloseTarget"))
+        elif t.get("__typename") == "ConnectedEvent":
+            add_pr(t.get("subject"), closing=True)
+    linked = list(prs.values())
+    open_same = [p for p in linked if p["same_repo"] and p["state"] == "OPEN"]
+    merged_closing = [p for p in linked if p["same_repo"] and p["state"] == "MERGED" and p["closing"]]
+    closed_attempts = [p for p in linked if p["same_repo"] and p["state"] == "CLOSED"]
+    fork_refs = [p for p in linked if not p["same_repo"]]
+    if merged_closing and not skip:
+        skip = "Fixed by merged PR #%d (issue still open)" % merged_closing[0]["number"]
+    if open_same and not skip:
+        p = sorted(open_same, key=lambda p: p["updated_days"])[0]
+        if p["updated_days"] < 60:
+            skip = "Open PR #%d by @%s (active %dd ago)" % (p["number"], p["author"], p["updated_days"])
+        else:
+            neg.append("Open PR #%d by @%s inactive %dd — ask if abandoned" % (p["number"], p["author"], p["updated_days"]))
+            claim_first.append("stale PR")
+    if assignees and not skip:
+        ad = days_ago(assigned_at) if assigned_at else age
+        if ad is None or ad < 120:
+            skip = "Assigned to @%s%s" % (assignees[0], (" (%dd ago)" % ad) if ad is not None else "")
+        else:
+            neg.append("Assigned to @%s %dd ago, nothing since — ask before starting" % (assignees[0], ad))
+            claim_first.append("stale assignment")
+
+    # ---- comments: claims, welcome, blockers, reporter offers
+    insiders_spoke = [x for x in comments if x.get("authorAssociation") in INSIDER and not is_bot(x.get("author"))]
+    welcome = None
+    for x in insiders_spoke:
+        if WELCOME_RX.search(x.get("body") or ""):
+            welcome = {"by": (x.get("author") or {}).get("login"), "days_ago": round(days_ago(x["createdAt"]) or 0)}
+    no_assign = any(NO_ASSIGN_RX.search(x.get("body") or "") for x in insiders_spoke)
+    claims = []
+    for x in comments:
+        if is_bot(x.get("author")):
+            continue
+        b = strip_template_noise(x.get("body") or "")
+        if CLAIM_RX.search(b[:600]):
+            claims.append({"by": (x.get("author") or {}).get("login"), "days_ago": round(days_ago(x["createdAt"]) or 0),
+                           "insider": x.get("authorAssociation") in INSIDER})
+    claimers = {cl["by"] for cl in claims}
+    blockers = []
+    for x in insiders_spoke[-6:]:
+        bm = BLOCK_RX.search(x.get("body") or "")
+        if bm:
+            blockers.append("@%s: \"%s\"" % ((x.get("author") or {}).get("login"), sentence_around(x.get("body") or "", bm, 120)))
+    offered = bool(OFFER_RX.search(strip_template_noise(body)[:5000]))
+    for x in comments:
+        if (x.get("author") or {}).get("login") == reporter and OFFER_RX.search(strip_template_noise(x.get("body") or "")[:1500]):
+            offered = True
+    if claims and not skip:
+        last = sorted(claims, key=lambda cl: cl["days_ago"])[0]
+        if last["insider"] and last["days_ago"] < 90:
+            skip = "Maintainer @%s said they're on it (%dd ago)" % (last["by"], last["days_ago"])
+        elif last["days_ago"] < 21 and not no_assign:
+            skip = "Claimed by @%s %dd ago" % (last["by"], last["days_ago"])
+        elif last["days_ago"] < 21:
+            neg.append("@%s claimed it %dd ago (maintainers say no need to ask — still a race)" % (last["by"], last["days_ago"]))
+            claim_first.append("recent claim")
+        elif last["days_ago"] <= 90:
+            neg.append("Claimed by @%s %dd ago with no PR — ask if still working" % (last["by"], last["days_ago"]))
+            claim_first.append("stale claim")
+        else:
+            neg.append("Old claim by @%s (%dd ago), no PR" % (last["by"], last["days_ago"]))
+            claim_first.append("old claim")
+        if len(claimers) >= 3:
+            neg.append("Crowded: %d people asked to work on it" % len(claimers))
+    hard_lab = [l for l in labels if HARD_BLOCK_LABEL.search(l)]
+    if hard_lab and not skip:
+        skip = "Label '%s'" % hard_lab[0]
+    if blockers and not skip and re.search(r"(?i)(won'?t fix|not planned|by design|working as intended|not a bug|out of scope|internally|ourselves|we'?re|we are|i'?m|i am)", blockers[-1]):
+        skip = "Maintainer: " + blockers[-1]
+
+    # ---- repo-level hard skips
+    fn_kinds = {n["kind"] for n in h.get("field_notes", [])}
+    if not skip and h.get("accepts_outside") == "No":
+        skip = "Repo not accepting outside PRs (%s)" % h.get("accepts_evidence", "")
+    if not skip and h.get("gate_label"):
+        if h["gate_label"].lower() not in {l.lower() for l in labels}:
+            skip = "Repo auto-closes PRs unless the issue has the '%s' label (this one doesn't)" % h["gate_label"]
+        else:
+            pos.append("Has the '%s' label this repo requires for PRs" % h["gate_label"])
+    elif not skip and h.get("gate_rule"):
+        neg.append("Repo auto-closes PRs that break its rule: \"%s\"" % h["gate_rule"][:160])
+        claim_first.append("gate")
+    if not skip and h.get("ai_policy") == "Ban" and profile.get("uses_ai"):
+        skip = "AI-written code banned and you plan to use an AI agent"
+    if not skip and full.lower() in {r.lower() for r in profile.get("avoid_repos", [])}:
+        skip = "On your avoid list"
+    if not skip and h.get("archived"):
+        skip = "Repo archived"
+
+    # ---- fit
+    langs = {k.lower(): str(v).lower() for k, v in profile["languages"].items()}
+    lvl = langs.get((h.get("language") or "").lower())
+    lang_pts = 45 if lvl == "strong" else 32 if lvl in ("working", "intermediate", "medium") else 20 if lvl == "basic" else 5
+    if is_docs:
+        lang_pts = max(lang_pts, 30)
+    text = " ".join([h.get("description") or "", " ".join(h.get("topics") or []), title, body[:4000], lab_txt]).lower()
+    hits = kw_hits(profile, text)
+    kw_pts = min(35, 7 * len(hits))
+    dep = full.lower() in dep_repos
+    past = full.lower() in {r.lower() for r in profile.get("past_contrib_repos", [])}
+    fit = min(97, 10 + lang_pts + kw_pts + (18 if dep else 0) + (8 if past else 0))
+    fit_detail = "%s (%s)" % (h.get("language") or "?", lvl or "not in your stack")
+    if hits:
+        fit_detail += "; matches " + ", ".join(hits[:6])
+    if dep:
+        fit_detail += "; you depend on it"
+    if past:
+        fit_detail += "; you've merged PRs here before"
+
+    # ---- landability
+    land = 60.0
+    mr = h.get("merge_rate")
+    if mr is not None:
+        land += (mr - 0.5) * 50
+        (pos if mr >= 0.5 else neg).append("Outside PRs merged: %d of %d decided in 90d (%d%%)" % (h["merged"], h["merged"] + h["closed_unmerged"], round(mr * 100)))
+    else:
+        land -= 5
+        neg.append("Too few outside PRs in 90d to judge merge rate")
+    t = h.get("ttfr_median_h")
+    if t is not None:
+        if t <= 24:
+            land += 8
+            pos.append("Maintainers reply fast (median %s)" % fmt_hours(t))
+        elif t <= 72:
+            land += 4
+            pos.append("Maintainers reply in ~%s (median)" % fmt_hours(t))
+        elif t <= 168:
+            pass
+        elif t <= 720:
+            land -= 8
+            neg.append("Slow first response (median %s)" % fmt_hours(t))
+        else:
+            land -= 15
+            neg.append("Very slow first response (median %s)" % fmt_hours(t))
+    if h.get("answered_7d_pct") is not None and h["answered_7d_pct"] < 40:
+        land -= 5
+        neg.append("Only %d%% of outside PRs/issues got a maintainer reply within 7 days" % h["answered_7d_pct"])
+    if h.get("accepts_outside") == "Vouch needed":
+        land -= 15
+        neg.append("Needs a maintainer vouch before PRs are considered")
+        claim_first.append("vouch")
+    if welcome:
+        land += 12
+        pos.append("Maintainer @%s invited a PR (%dd ago)" % (welcome["by"], welcome["days_ago"]))
+    elif any(WELCOME_LABEL.search(l) for l in labels):
+        land += 5
+        pos.append("Labelled %s" % ", ".join("'%s'" % l for l in labels if WELCOME_LABEL.search(l))[:80])
+    if claims and not skip:
+        last = sorted(claims, key=lambda cl: cl["days_ago"])[0]["days_ago"]
+        land -= 12 if last <= 90 else 4
+        if len(claimers) >= 3:
+            land -= 10
+    if "stale assignment" in claim_first:
+        land -= 15
+    if "stale PR" in claim_first:
+        land -= 12
+    if closed_attempts:
+        neg.append("Earlier attempt(s) closed: " + ", ".join("#%d" % p["number"] for p in closed_attempts[:3]) + " — read why")
+        land -= 3
+    if fork_refs:
+        neg.append("Referenced from %d PR(s) in other repos/forks" % len(fork_refs))
+    if offered and age < 60 and reporter not in claimers:
+        land -= 18
+        neg.append("Reporter @%s offered to fix it (%dd ago)" % (reporter, age))
+        claim_first.append("reporter offered")
+    elif offered and age < 60:
+        land -= 10
+    if h.get("bot_risk"):
+        land -= 10
+        labels_out.append("Bot risk")
+        neg.append("Bot risk: " + (h.get("bot_evidence") or "automation opens fix PRs"))
+    if h.get("hot"):
+        labels_out.append("Hot repo")
+        if age < 3:
+            land -= 15
+            neg.append("Opened %.0fh ago in a hot repo — likely a race" % (age * 24))
+        elif age < 14:
+            land -= 8
+            neg.append("Fresh issue in a hot repo (%dd old)" % age)
+        else:
+            land -= 3
+        if h.get("fresh_issue_pr24_pct") is not None:
+            neg.append("%d%% of new issues here get a PR within 24h" % h["fresh_issue_pr24_pct"])
+    soft = [l for l in labels if SOFT_BLOCK_LABEL.search(l)]
+    if soft or blockers:
+        land -= 20
+        neg.append("Needs a decision first: " + (", ".join("'%s'" % l for l in soft) if soft else blockers[-1]))
+        claim_first.append("decision")
+    info_l = [l for l in labels if INFO_LABEL.search(l)]
+    if info_l:
+        land -= 10
+        neg.append("Label '%s' — needs reproduction/info" % info_l[0])
+    tri = [l for l in labels if TRIAGE_LABEL.search(l)]
+    if tri:
+        land -= 5
+        neg.append("Not triaged yet ('%s')" % tri[0])
+        claim_first.append("triage")
+    repro = "n/a"
+    if is_bug:
+        code = "```" in body or bool(re.search(r"(?m)^( {4}|\t)\S", body))
+        steps = bool(REPRO_RX.search(body))
+        repro = "Yes" if (code and steps) or (steps and len(body) > 600) else "Partial" if (code or steps) else "No"
+        if repro == "No":
+            land -= 8
+            neg.append("Bug report has no reproduction")
+        elif repro == "Partial":
+            land -= 3
+        else:
+            pos.append("Reproduction included")
+    if age > 730:
+        land -= 10
+        neg.append("Opened %.1f years ago — check it still applies" % (age / 365.0))
+    elif age > 365:
+        land -= 5
+    if last_act > 180:
+        land -= 5
+        neg.append("No activity for %dd" % last_act)
+    if not insiders_spoke and not labels and age > 30:
+        land -= 5
+        neg.append("No maintainer has touched it")
+        claim_first.append("untouched")
+    if not linked and not claims and not assignees:
+        pos.append("No claims, assignees or linked PRs")
+    if h.get("claim_rule"):
+        claim_first.append("repo rule")
+    land = max(5, min(95, round(land)))
+
+    # ---- labels
+    if claim_first:
+        labels_out.insert(0, "Claim first")
+    pol = h.get("ai_policy")
+    if pol == "Ban":
+        labels_out.append("AI banned — write it yourself")
+    elif pol in ("Disclosure required", "Own words"):
+        labels_out.append("AI disclosure required")
+    if (h.get("cla") or "").startswith("CLA"):
+        labels_out.append("CLA")
+    if str(profile.get("os", "")).lower().startswith("win") and h.get("windows_note"):
+        labels_out.append("Windows: use Docker/WSL")
+    labels_out = list(dict.fromkeys(labels_out))
+
+    # ---- effort
+    s_sig = bool(S_LABEL.search(lab_txt)) or bool(S_TITLE.search(title))
+    l_sig = bool(L_LABEL.search(lab_txt)) or len(body) > 5000 or len(comments) > 25
+    effort = "M" if s_sig == l_sig else "S" if s_sig else "L"
+    if is_bug and repro == "No" and effort == "S":
+        effort = "M"
+
+    # ---- resume value
+    stars = h.get("stars") or 0
+    rv = 2 if stars >= 10000 else 1 if stars >= 1000 else 0
+    prog = program_orgs.get(full.split("/")[0].lower())
+    if prog and stars >= 2000:
+        rv = max(rv, 2)
+    if is_docs and effort == "S":
+        rv = max(0, rv - 1)
+    resume = ["Low", "Medium", "High"][rv]
+
+    # ---- program + deadline
+    program, deadline = "", None
+    if prog:
+        program = ", ".join(prog["programs"])
+        deadline = nearest_deadline(programs, prog["programs"])
+
+    # ---- overall score
+    score_adj = 0
+    budget = float(profile.get("disk_budget_gb") or 20)
+    if h.get("disk_estimate_gb", 0) > budget:
+        score_adj = -10
+        neg.append("Setup needs ~%s GB, over your %s GB budget" % (h["disk_estimate_gb"], budget))
+        if h["disk_estimate_gb"] > 2 * budget and not skip:
+            skip = "Setup needs ~%s GB, far over your %s GB disk budget" % (h["disk_estimate_gb"], budget)
+
+    score = overall_score(fit, land, resume, effort, profile, bool(prog), full) + score_adj
+    first_step = "Post the claim draft and wait for a maintainer reply" if claim_first else \
+        "Reproduce it locally, then post the claim draft with your plan"
+    if "decision" in claim_first:
+        first_step = "Ask the maintainer which approach they want before coding"
+    elif "stale PR" in claim_first:
+        first_step = "Ask on the stale PR/issue whether it's abandoned before starting"
+
+    return {
+        "key": "%s#%d" % (full, node.get("number") or c["number"]), "repo": full, "number": node.get("number") or c["number"],
+        "title": title, "url": node.get("url") or c.get("url"), "found_via": c.get("found_via", []), "labels_gh": labels,
+        "created_at": created, "updated_at": updated, "age_days": round(age), "last_activity_days": round(last_act),
+        "comments": (node.get("comments") or {}).get("totalCount", len(comments)), "is_bug": is_bug, "is_docs": is_docs, "repro": repro,
+        "linked_prs": linked, "assignees": assignees, "claims": claims, "reporter": reporter, "reporter_offered": offered,
+        "maintainer_welcome": welcome, "blockers": blockers, "program": program, "deadline": deadline,
+        "fit_pct": fit, "fit_detail": fit_detail, "landability_pct": land, "effort": effort, "resume_value": resume,
+        "score": round(score, 1), "score_adj": score_adj, "program_match": bool(prog), "labels": labels_out, "why": "; ".join(pos), "risks": "; ".join(neg),
+        "first_step": first_step, "claim_reasons": claim_first, "skip_reason": skip,
+        "body_excerpt": re.sub(r"\s+", " ", re.sub(r"<!--.*?-->", " ", body, flags=re.S))[:600],
+    }
+
+
+def fmt_hours(h):
+    if h is None:
+        return ""
+    if h < 1:
+        return "%d min" % max(1, round(h * 60))
+    if h < 48:
+        return "%.0fh" % h
+    return "%.0fd" % (h / 24)
+
+
+def nearest_deadline(programs, prog_names):
+    best = None
+    for p in (programs or {}).get("programs", []):
+        if not any(p.get("match", "").lower() in n.lower() for n in prog_names):
+            continue
+        d = p.get("deadline")
+        if not d:
+            continue
+        dd = dt.date.fromisoformat(d)
+        if best is None or (dd >= NOW.date() and (dd < dt.date.fromisoformat(best["deadline"]) or dt.date.fromisoformat(best["deadline"]) < NOW.date())):
+            best = {"name": p.get("name"), "deadline": d, "note": p.get("note", ""), "source": p.get("source", "")}
+    return best
+
+
+def prelim(c, info, profile, dep_repos):
+    langs = {k.lower(): str(v).lower() for k, v in profile["languages"].items()}
+    lvl = langs.get((info.get("language") or "").lower())
+    s = {"strong": 40, "working": 28, "intermediate": 28, "medium": 28, "basic": 15}.get(lvl, 0)
+    s += 7 * len(kw_hits(profile, " ".join([info.get("description") or "", " ".join(info.get("topics") or []), c.get("title") or "",
+                                            " ".join(c.get("labels_gh") or [])]).lower()))
+    s += 15 if info["full_name"].lower() in dep_repos else 0
+    s += min(15, 3 * math.log10(max(10, info.get("stargazers_count") or 10)))
+    s += 6 if any(GFI_LABEL.search(l) for l in c.get("labels_gh") or []) else 0
+    s += 5 if any(("maintainer comment" in v or "PRs welcome" in v) for v in c.get("found_via", [])) else 0
+    age = days_ago(c.get("created_at")) or 0
+    s -= 8 if age < 2 else 0
+    s -= 6 if age > 730 else 0
+    s -= 2 * max(0, (c.get("comments") or 0) - 8) ** 0.5
+    return s
+
+
+def cmd_vet(a):
+    gh = client(a)
+    profile = load_profile(a.run)
+    notes = jload(os.path.join(REF, "field_notes.json"), {}).get("notes", [])
+    notes += (jload(os.path.join(a.run, "field_notes.json"), {}) or {}).get("notes", [])
+    programs = load_program_data(a.run)
+    program_orgs = jload(os.path.join(a.run, "program_orgs.json"), {}) or {}
+    cands = {}
+    for f in sorted(glob.glob(os.path.join(a.run, "discover_*.json"))):
+        for c in (jload(f, {}) or {}).get("candidates", []):
+            k = "%s#%s" % (c["repo"].lower(), c["number"])
+            if k in cands:
+                cands[k]["found_via"] = sorted(set(cands[k]["found_via"]) | set(c["found_via"]))
+            else:
+                cands[k] = c
+    if not cands:
+        sys.exit("No discover_*.json candidates in %s — run `scout.py discover` first." % a.run)
+    deps_cache = jload(os.path.join(a.run, "deps_resolved.json"), {}) or {}
+    dep_repos = {v.lower() for v in deps_cache.values() if v}
+    log("%d candidate issues across %d repos" % (len(cands), len({c['repo'].lower() for c in cands.values()})))
+
+    # 1. repo info (cheap, cached) -> prefilter
+    repos = sorted({c["repo"] for c in cands.values()})
+    infos = {}
+    with cf.ThreadPoolExecutor(max_workers=a.workers) as ex:
+        for r, info in zip(repos, ex.map(lambda r: gh.get("/repos/%s" % r), repos)):
+            infos[r.lower()] = info
+    skipped = []
+    by_repo = {}
+    for k, c in cands.items():
+        info = infos.get(c["repo"].lower())
+        if not info:
+            skipped.append({"key": k, "repo": c["repo"], "title": c.get("title"), "url": c.get("url"), "reason": "Repo not found",
+                            "detail": "", "found_via": c.get("found_via")})
+            continue
+        dep = info["full_name"].lower() in dep_repos or c.get("dep")
+        floor = profile["dep_min_stars"] if dep or info["full_name"].lower() in {t.lower() for t in profile["target_repos"]} else profile["min_stars"]
+        reason = None
+        if info.get("archived"):
+            reason = "Repo archived"
+        elif (info.get("stargazers_count") or 0) < floor:
+            reason = "Below star floor (%d < %d)" % (info.get("stargazers_count") or 0, floor)
+        elif info["full_name"].lower() in {r.lower() for r in profile["avoid_repos"]}:
+            reason = "On your avoid list"
+        elif days_ago(info.get("pushed_at")) and days_ago(info.get("pushed_at")) > 120:
+            reason = "Repo inactive (no push in %dd)" % days_ago(info["pushed_at"])
+        if reason:
+            skipped.append({"key": k, "repo": info["full_name"], "title": c.get("title"), "url": c.get("url"), "reason": reason,
+                            "detail": "", "found_via": c.get("found_via"), "stage": "prefilter"})
+            continue
+        c["_pre"] = prelim(c, info, profile, dep_repos)
+        by_repo.setdefault(info["full_name"], []).append(c)
+    # 2. keep the most promising repos/issues within the API budget
+    ranked_repos = sorted(by_repo.items(), key=lambda kv: -max(x["_pre"] for x in kv[1]))
+    if not gh.authed:
+        a.max_repos = min(a.max_repos, 4)
+        a.per_repo = min(a.per_repo, 2)
+    chosen = ranked_repos[: a.max_repos]
+    for repo, items in ranked_repos[a.max_repos:]:
+        for c in items:
+            skipped.append({"key": "%s#%s" % (repo, c["number"]), "repo": repo, "title": c.get("title"), "url": c.get("url"),
+                            "reason": "Not vetted (outside top %d repos by first-pass fit)" % a.max_repos, "detail": "", "found_via": c.get("found_via"), "stage": "budget"})
+    work = []
+    for repo, items in chosen:
+        items.sort(key=lambda x: -x["_pre"])
+        for c in items[a.per_repo:]:
+            skipped.append({"key": "%s#%s" % (repo, c["number"]), "repo": repo, "title": c.get("title"), "url": c.get("url"),
+                            "reason": "Not vetted (only top %d issues per repo)" % a.per_repo, "detail": "", "found_via": c.get("found_via"), "stage": "budget"})
+        work.append((repo, items[: a.per_repo]))
+    work_issues = sum(len(x[1]) for x in work)
+    log("vetting %d repos / %d issues (workers=%d, authed=%s)" % (len(work), work_issues, a.workers, gh.authed))
+
+    # 3. repo health + issue details
+    health, results = {}, []
+
+    def do_repo(item):
+        repo, items = item
+        try:
+            h = repo_health(gh, repo, profile, notes)
+            nums = [c["number"] for c in items]
+            nodes = fetch_issues_graphql(gh, repo, nums) if gh.authed else {n: fetch_issue_rest(gh, repo, n) for n in nums}
+            out = []
+            for c in items:
+                node = nodes.get(c["number"])
+                if not node:
+                    out.append({"key": "%s#%s" % (repo, c["number"]), "repo": repo, "title": c.get("title"), "url": c.get("url"),
+                                "skip_reason": "Issue not readable (deleted, transferred or a PR)", "found_via": c.get("found_via")})
+                    continue
+                out.append(score_issue(c, node, h, profile, program_orgs, programs, dep_repos))
+            return h, out
+        except RateLimited as e:
+            log("  rate limit hit on", repo, e)
+            return {"repo": repo, "error": str(e)}, []
+
+    with cf.ThreadPoolExecutor(max_workers=a.workers) as ex:
+        for i, (h, out) in enumerate(ex.map(do_repo, work), 1):
+            health[h["repo"]] = h
+            results += out
+            if i % 5 == 0:
+                log("  %d/%d repos done | calls %s" % (i, len(work), gh.calls))
+    ranked = sorted([r for r in results if not r.get("skip_reason")], key=lambda r: -r["score"])
+    for r in results:
+        if r.get("skip_reason"):
+            skipped.append({"key": r["key"], "repo": r["repo"], "title": r.get("title"), "url": r.get("url"), "reason": r["skip_reason"],
+                            "detail": r.get("risks", ""), "found_via": r.get("found_via"), "stage": "vetted",
+                            "fit_pct": r.get("fit_pct"), "landability_pct": r.get("landability_pct")})
+    meta = {"generated": NOW.isoformat(), "authed": gh.authed, "calls": gh.calls, "candidates": len(cands),
+            "repos_vetted": len(health), "issues_vetted": len(results), "ranked": len(ranked), "skipped": len(skipped),
+            "profile_name": profile.get("name"), "goal": profile.get("goal")}
+    jsave(os.path.join(a.run, "repos.json"), {"meta": meta, "repos": health})
+    jsave(os.path.join(a.run, "vetted.json"), {"meta": meta, "ranked": ranked, "skipped": skipped})
+    print("ranked %d, skipped %d (of %d candidates) | calls %s" % (len(ranked), len(skipped), len(cands), gh.calls))
+    for r in ranked[:12]:
+        print("  %5.1f  fit %2d  land %2d  %s  %-45s %s" % (r["score"], r["fit_pct"], r["landability_pct"], r["effort"],
+                                                          r["key"][:45], " | ".join(r["labels"])))
+
+
+def cmd_rate(a):
+    gh = client(a)
+    print(json.dumps(gh.rate_status(), indent=1))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--run", default="oss-scout-run", help="run directory (profile.json lives here)")
+    ap.add_argument("--today", help="YYYY-MM-DD, for reproducible runs")
+    ap.add_argument("--verbose", action="store_true")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("profile")
+    p.add_argument("--user", required=True)
+    p.add_argument("--max-repos", type=int, default=15)
+    p = sub.add_parser("discover")
+    p.add_argument("--source", required=True, choices=["labels", "repos", "deps", "welcome", "programs", "targets"])
+    p.add_argument("--pages", type=int, default=2)
+    p.add_argument("--per-query", type=int, default=15)
+    p.add_argument("--max-repos", type=int, default=25)
+    p = sub.add_parser("vet")
+    p.add_argument("--max-repos", type=int, default=40)
+    p.add_argument("--per-repo", type=int, default=4)
+    p.add_argument("--workers", type=int, default=4)
+    sub.add_parser("rate")
+    a = ap.parse_args()
+    set_today(a.today)
+    os.makedirs(a.run, exist_ok=True)
+    {"profile": cmd_profile, "discover": cmd_discover, "vet": cmd_vet, "rate": cmd_rate}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    main()
