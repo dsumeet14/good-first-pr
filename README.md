@@ -34,7 +34,7 @@ This skill checks what you'd otherwise check by hand, against live GitHub data, 
 | **Claude Code** (plugin, v2.1.275+) | `/plugin install good-first-pr --marketplace dsumeet14/good-first-pr` |
 | **Claude Code** (any version, from a terminal) | `claude plugin marketplace add dsumeet14/good-first-pr && claude plugin install good-first-pr@good-first-pr` |
 | **Any agent** ([skills CLI](https://github.com/vercel-labs/skills)) | `npx skills add dsumeet14/good-first-pr` |
-| **Codex** | `git clone https://github.com/dsumeet14/good-first-pr && cp -r good-first-pr/skills/good-first-pr ~/.agents/skills/` |
+| **Codex** | `git clone https://github.com/dsumeet14/good-first-pr && mkdir -p ~/.agents/skills && cp -r good-first-pr/skills/good-first-pr ~/.agents/skills/` |
 | **claude.ai** | Download `good-first-pr.skill` from [Releases](https://github.com/dsumeet14/good-first-pr/releases) (or run `bash package.sh`) → *Settings → Capabilities → Skills → Upload* |
 
 **Requirements:** Python 3.9+, `pip install openpyxl` (workbook only), and ideally the [GitHub CLI](https://cli.github.com/) logged in (`gh auth login`). The scripts only read with your token. Without `gh` it still works, unauthenticated and at a smaller scale (60 requests/hour).
