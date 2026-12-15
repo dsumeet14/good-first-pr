@@ -7,8 +7,8 @@ What `scout.py vet` measures, how scores are computed, when an issue is skipped,
 | Check | How | Notes |
 |---|---|---|
 | **Outside-contributor merge rate** | GraphQL search of PRs created 90→60, 60→30 and 30→7 days ago (50 per window, spread across the quarter). Outside = `authorAssociation` not OWNER/MEMBER/COLLABORATOR and not a bot. Rate = merged / (merged + closed unmerged), shown when ≥3 are decided | PRs from the last 7 days are excluded because they haven't had time to be decided. Private org members can show as CONTRIBUTOR, which slightly overstates outsiders |
-| **Accepts outside PRs?** | `No` if CONTRIBUTING/README says so, or ≥6 decided outside PRs and 0 merged, or a field note says closed and live data shows fewer than 2 merges. `Gated` if automation closes outside PRs that break a rule (see below). `Vouch needed` if the docs mention a vouch or invite. `Rarely` if under 20% of ≥8 decided outside PRs were merged (Landability capped at 35). `Yes` if ≥2 outside PRs were merged. Otherwise `Unclear` | Live merges override an old field note, and the workbook says so |
-| **PR gate** | ≥2 outside PRs closed with an automated message ("closed because you are not assigned to the linked issue"). Kinds: `assign`, `issue` (needs an approved/labelled issue), `template`, `other` | Gated closures are left out of the merge rate. If the message names a label the issue must carry, issues without it are skipped |
+| **Accepts outside PRs?** | `No` if CONTRIBUTING/README says so (ignored when ≥5 outside PRs were merged at ≥30%), or ≥6 decided outside PRs and 0 merged, or a field note says closed and live data shows fewer than 2 merges. `Gated` if automation closes outside PRs that break a rule (see below). `Vouch needed` if the docs mention a vouch or invite. `Rarely` if under 20% of ≥8 decided outside PRs were merged (Landability capped at 35). `Yes` if ≥2 outside PRs were merged. Otherwise `Unclear` | Live merges override an old field note, and the workbook says so |
+| **PR gate** | ≥2 outside PRs closed with an automated message ("closed because you are not assigned to the linked issue"). Kinds: `assign`, `issue` (needs an approved/labelled issue), `template`, `other` | Gated closures are left out of the merge rate. Stale-bot closures are not a gate: they count as closed unmerged. If the message names a label the issue must carry, issues without it are skipped |
 | **Merged elsewhere** | Closed PRs whose last comments say they landed via Gerrit, a maintainer's commit, etc. | Counted as merged |
 | **Median first maintainer reply** | For outside PRs and issues older than 7 days: time to the first insider comment or review (not by the author or a bot), or the merge time. **Unanswered items count as still waiting** | "Mostly no reply" when more than half were never answered. Bots running under normal accounts (`*-bot`, `*-automation`) and comments that say they were auto-generated don't count as a reply. `n/a` below 5 data points or without a token |
 | **Replied within 7 days** | Share of outside items older than 7 days that got an insider reply within 7 days | |
@@ -25,7 +25,7 @@ What `scout.py vet` measures, how scores are computed, when an issue is skipped,
 
 | Check | Effect |
 |---|---|
-| Closed | Skip |
+| Closed, or not a code/docs task (announcement, meta, "looking for blogs") | Skip |
 | **Assigned** within 120 days | Skip. Older: −15 and `Claim first` ("ask before starting") |
 | **Open PR in the same repo** active within 60 days | Skip. Stale: −12 and `Claim first` ("ask if abandoned") |
 | A **merged PR that closes it** | Skip ("fixed, issue still open") |
@@ -53,7 +53,9 @@ What `scout.py vet` measures, how scores are computed, when an issue is skipped,
 
 **Landability** = 60 + the adjustments above, clamped to 5–95.
 **Fit** = 10 + language (strong 45 / working 32 / basic 20 / other 5; docs issues at least 30) + 7 per keyword hit (max 35) + 18 if the user depends on the repo + 8 if they've merged there before. Capped at 97.
-**Score** = 0.40·Fit + 0.45·Landability + resume bonus (High 10, Medium 5) ± effort against hours per week (≤4 h: S +5 / L −10; ≤10 h: S +2 / L −5), +10 for a program org when the goal is a program, +15 for the target repo, −10 if over the disk budget.
+**Score** = 0.40·Fit + 0.45·Landability + resume bonus (High 10, Medium 5; ×1.5 when the goal is a resume) ± effort against hours per week (≤4 h: S +5 / L −10; ≤10 h: S +2 / L −5), +10 for a program org when the goal is a program, +15 for the target repo, −10 if over the disk budget.
+
+**Shortlist (before vetting).** `vet` ranks repos and issues by a cheap first pass: language, keyword hits, dependency, stars, beginner label, "PRs welcome", and age. Issues 3–180 days old get a boost; issues over 1, 2 and 3 years old are pushed down. The top 100 repos × 4 issues get the full checks. Change that with `--max-repos` and `--per-repo`.
 
 ## C. Reviewer agents: what to check by hand
 

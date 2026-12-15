@@ -346,7 +346,7 @@ def main():
                           "you post it yourself (nothing was posted for you)." % a.top),
         ("Repo Health", "One row per repository: does it merge outside PRs, how fast maintainers reply, bots, AI policy, CLA/DCO, setup cost."),
         ("Skipped", "Every candidate that was dropped and why (claimed, assigned, open PR, repo closed to outsiders, AI ban, budget...)."),
-        ("Score", "0.40 × Fit + 0.45 × Landability + Resume bonus (High +10, Medium +5) ± effort vs your hours per week. Rows are sorted by it."),
+        ("Score", "0.40 × Fit + 0.45 × Landability + Resume bonus (High +10, Medium +5, or ×1.5 when your goal is a resume) ± effort vs your hours per week. Rows are sorted by it."),
         ("Fit %", "How well the repo's language, topics and the issue text match your stack, plus a bonus if you already depend on the library."),
         ("Landability %", "Odds a PR from you gets merged: the repo's outside-contributor merge rate and reply speed over the last 90 days, "
                           "maintainer invitations, claims, linked PRs, bots, staleness, reproduction. An estimate, not a promise."),

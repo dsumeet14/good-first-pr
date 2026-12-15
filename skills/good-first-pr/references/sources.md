@@ -18,7 +18,7 @@ What each `discover` source does, what it typically yields, and what goes wrong.
 - Pitfall: `language:` is the repo's main language, so docs issues in a TypeScript repo show up as TypeScript.
 
 ### `repos`: repo-first search, then labelled issues per repo
-First the user's frameworks as GitHub topics (`topic:fastapi stars:>=<floor> good-first-issues:>=1 pushed:>=<30d>`; set `topics` in `profile.json` or the first 8 keywords are used), then per language: `good-first-issues:>=3` by stars, a 500–8,000★ band by recent activity, and `help-wanted-issues:>=3`. Then it lists the repo's labels, picks the beginner/help-wanted ones (`good first issue`, `help wanted`, `contributions welcome`, `up-for-grabs`, `easy`…) and lists those issues through the core API.
+First the user's frameworks as GitHub topics (`topic:fastapi stars:>=<floor> good-first-issues:>=1 pushed:>=<30d>`; set `topics` in `profile.json` or the first 8 keywords are used), then per language: `good-first-issues:>=3` by stars, a 500–8,000★ band by recent activity, and `help-wanted-issues:>=3`. Then it lists the repo's labels, picks the beginner/help-wanted ones (`good first issue`, `help wanted`, `contributions welcome`, `up-for-grabs`, `easy`…) plus the `bug` label, and lists those issues through the core API. Beginner labels are picked over within hours in popular repos, so confirmed bugs are often the better find for anyone past their first PR.
 - Yield: fewer, much better candidates from active, popular repos (371 candidates from 60 repos in the test run). Topic searches give the best fit.
 - Pitfall: famous repos (next.js, node) show up here, and their beginner issues are raced. The vetting step catches this (`Hot repo`).
 

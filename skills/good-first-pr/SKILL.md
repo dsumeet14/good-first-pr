@@ -51,7 +51,7 @@ If you can launch sub-agents, start **4 discovery agents in parallel**. Each one
 All agents share one GitHub search budget. `scout.py` spaces search calls across processes, so don't run more than 4 at once. An agent may add hand-found issues as `<run>/discover_manual_<agent>.json` in the same format (`{"candidates":[{"repo","number","title","url","found_via":[...]}]}`).
 
 ### 3. Vet (one process)
-`scout.py --run <run> vet` merges all `discover_*.json` files and drops archived, inactive and below-star-floor repos. It keeps the top ~60 repos and ~3 issues per repo by first-pass fit, then for each repo measures:
+`scout.py --run <run> vet` merges all `discover_*.json` files and drops archived, inactive and below-star-floor repos. It keeps the top 100 repos and 4 issues per repo by first-pass fit (`--max-repos`, `--per-repo`), then for each repo measures:
 - the outside-contributor merge rate and median first maintainer reply (90 days). Unanswered items count as still waiting, and auto-generated triage comments don't count as a reply;
 - whether automation closes PRs that break a rule (for example "you must be assigned first");
 - the share of new issues that get a PR from someone else within 24h, and PRs opened by coding agents;
@@ -90,7 +90,7 @@ Send the workbook, the `claims/` folder and the `.ics` file if you made one. Fol
 - **Landability %**: starts at 60, moved by the outside merge rate (±25) and reply speed (+8 to −15), maintainer invitations (+12) and labels (+5). Claims, stale assignees/PRs, reporter offers, bots, hot-repo races, needs-decision/needs-info/triage labels, missing repro, age (up to −20) and inactivity pull it down. Repos that merge under 20% of outside PRs are capped at 35. Issues nobody has commented on for two years are skipped. Clamped to 5–95.
 - **Effort**: S/M/L from labels, issue length and discussion size. Reviewers correct it.
 - **Resume Value**: High (10k+ stars or a well-known mentorship org), Medium (1k+), Low. Docs-only S fixes count one level lower.
-- **Score** = 0.40·Fit + 0.45·Landability + resume bonus (High +10, Medium +5), ± effort against hours per week, plus goal bonuses (program org, target repo). Rows are ranked by it.
+- **Score** = 0.40·Fit + 0.45·Landability + resume bonus (High +10, Medium +5, ×1.5 when the goal is a resume), ± effort against hours per week, plus goal bonuses (program org, target repo). Rows are ranked by it.
 - **Labels**: `Claim first`, `AI banned — write it yourself`, `AI disclosure required`, `CLA`, `Bot risk`, `Hot repo`, `Windows: use Docker/WSL`.
 - **Program Deadline**: `Passed`, `Due ≤7 days`, `Due ≤14 days`, `Due ≤30 days`, `Open`, `Rolling / no deadline`. This vocabulary is shared with the sibling career skills.
 
