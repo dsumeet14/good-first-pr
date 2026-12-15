@@ -7,12 +7,14 @@ What `scout.py vet` measures, how scores are computed, when an issue is skipped,
 | Check | How | Notes |
 |---|---|---|
 | **Outside-contributor merge rate** | GraphQL search of PRs created 90→60, 60→30 and 30→7 days ago (50 per window, spread across the quarter). Outside = `authorAssociation` not OWNER/MEMBER/COLLABORATOR and not a bot. Rate = merged / (merged + closed unmerged), shown when ≥3 are decided | PRs from the last 7 days are excluded because they haven't had time to be decided. Private org members can show as CONTRIBUTOR, which slightly overstates outsiders |
-| **Accepts outside PRs?** | `No` if CONTRIBUTING/README says so, or ≥6 decided outside PRs and 0 merged, or a field note says closed and live data shows fewer than 2 merges. `Vouch needed` if the docs mention a vouch or invite. `Yes` if ≥2 outside PRs were merged. Otherwise `Unclear` | Live merges override an old field note, and the workbook says so |
-| **Median first maintainer reply** | For outside PRs and issues: time to the first insider comment or review (not by the author or a bot), or the merge time | `n/a` below 3 data points or without a token |
+| **Accepts outside PRs?** | `No` if CONTRIBUTING/README says so, or ≥6 decided outside PRs and 0 merged, or a field note says closed and live data shows fewer than 2 merges. `Gated` if automation closes outside PRs that break a rule (see below). `Vouch needed` if the docs mention a vouch or invite. `Rarely` if under 20% of ≥8 decided outside PRs were merged (Landability capped at 35). `Yes` if ≥2 outside PRs were merged. Otherwise `Unclear` | Live merges override an old field note, and the workbook says so |
+| **PR gate** | ≥2 outside PRs closed with an automated message ("closed because you are not assigned to the linked issue"). Kinds: `assign`, `issue` (needs an approved/labelled issue), `template`, `other` | Gated closures are left out of the merge rate. If the message names a label the issue must carry, issues without it are skipped |
+| **Merged elsewhere** | Closed PRs whose last comments say they landed via Gerrit, a maintainer's commit, etc. | Counted as merged |
+| **Median first maintainer reply** | For outside PRs and issues older than 7 days: time to the first insider comment or review (not by the author or a bot), or the merge time. **Unanswered items count as still waiting** | "Mostly no reply" when more than half were never answered. Bots running under normal accounts (`*-bot`, `*-automation`) and comments that say they were auto-generated don't count as a reply. `n/a` below 5 data points or without a token |
 | **Replied within 7 days** | Share of outside items older than 7 days that got an insider reply within 7 days | |
-| **New issues with a PR within 24h** | Issues created 60→3 days ago: share with a same-repo PR cross-referenced within 24h of opening. The workbook records whether those PRs came from insiders, outsiders or bots | ≥20% → `Hot repo` |
-| **Bot PRs** | PRs whose author is a Bot and isn't a dependency/housekeeping bot (dependabot, renovate, pre-commit-ci, changeset, release-please…) | ≥3 in the sample, or ≥2 bot PRs on fresh issues, or a field note → `Bot risk` |
-| **AI policy** | Sentences containing an AI term in CONTRIBUTING, the PR template, AI-policy files (`AI_POLICY.md`…) and the README, classified as `Ban` / `Own words` / `Disclosure required` / `Strict on low-effort AI` / `AI-friendly` (ships AGENTS.md, CLAUDE.md, copilot-instructions…) / `None found` | Evidence is quoted. Policies on external docs sites are missed, so reviewers check. A dated field note fills a gap but is marked "re-check" |
+| **New issues with a PR within 24h** | Issues opened by outsiders 60→3 days ago: share with a same-repo PR by *someone other than the reporter* within 24h of opening. The workbook records whether those PRs came from insiders, outsiders or bots | ≥20% → `Hot repo` |
+| **Coding-agent PRs** | PRs opened by coding agents (Copilot, Devin, Jules, Sweep, Claude, Codex, `*-agent`…). Release, translation and dependency bots are ignored: they don't compete for issues | ≥3 in the sample, or ≥2 bot PRs on fresh issues, or a field note → `Bot risk` |
+| **AI policy** | Sentences containing an AI term (minus the repo's own name) in CONTRIBUTING, the PR template, AI-policy files (`AI_POLICY.md`…) and the README, classified as `Ban` / `Own words` / `Disclosure required` / `Strict on low-effort AI` / `AI-friendly` (ships AGENTS.md, CLAUDE.md, copilot-instructions…) / `None found` | Evidence is quoted. "AI-assisted is fine, AI-generated isn't" counts as strict, not as a ban. Policies on external docs sites are missed, so reviewers check. A dated field note fills a gap but is marked "re-check" |
 | **CLA / DCO** | CONTRIBUTING mentions it, a CLA bot commented on sampled PRs, `.github/dco.yml` exists, or a workflow is named `dco` | |
 | **Claim / assignment rule** | CONTRIBUTING phrases like "ask to be assigned", "comment on the issue first", "issues must be triaged" | Adds `Claim first` to every issue in the repo |
 | **Setup cost** | Root files → toolchain (Node/pnpm monorepo, Python/uv, Rust, Go, JVM, C/C++, Docker Compose, devcontainer) and a rough disk estimate (clone × 1.6 + dependencies) | Low / Medium / High. Compared against `disk_budget_gb` |
@@ -29,21 +31,23 @@ What `scout.py vet` measures, how scores are computed, when an issue is skipped,
 | A **merged PR that closes it** | Skip ("fixed, issue still open") |
 | **Claim comment** ("can I work on this", "/assign", "I'm working on it"…) | Maintainer claim within 90 days → skip. Outsider claim within 21 days → skip, unless maintainers said "no need to ask". 21–90 days → −12, `Claim first`. ≥3 different claimers → −10 "crowded" |
 | **Reporter offered to fix** (checked template box or "I can submit a PR"), issue under 60 days old | −18, `Claim first` |
-| **Maintainer invitation** ("PRs welcome", "happy to accept a PR"…) by an insider | +12 |
+| **Maintainer invitation** ("PRs welcome", "happy to accept a PR"…) by an insider | +12, or +5 when it's over a year old. Posted by triage automation: +4 |
 | Beginner/help-wanted label | +5 |
-| **Maintainer pushback** ("won't fix", "by design", "we'll handle it internally", "I'm working on this") | Skip |
+| **Maintainer pushback** ("won't fix", "by design", "this is out of scope", "we'll handle it internally", "I'm working on this") | Skip, unless a maintainer also invited a PR |
 | Needs-decision labels/comments (needs design/discussion/RFC) | −20, `Claim first` |
 | Needs-info / can't-reproduce labels | −10 |
 | Triage labels (needs triage, unconfirmed) | −5, `Claim first` |
 | Bug **without a reproduction** (no code block, no steps) | −8 (partial −3) |
-| Age over 2 years / over 1 year | −10 / −5 ("check it still applies") |
-| No activity for 180 days | −5 |
+| Age over 3 years / 2 years / 1 year | −20 / −12 / −5 ("check it still applies") |
+| No human comment for over 2 years | Skip ("Dormant") |
+| No activity for over 1 year / 180 days | −12 / −5 |
 | Nobody from the project has commented or labelled it (and it's over 30 days old) | −5, `Claim first` |
 | Hot repo: opened under 3 days ago / under 14 days ago / older | −15 / −8 / −3 |
 | Bot risk | −10 |
 | Repo merge rate | ±25 around 50%. Too few outside PRs to judge: −5 |
-| Reply speed | ≤24h +8, ≤72h +4, ≤7d 0, ≤30d −8, slower −15. Fewer than 40% of outside items answered within 7 days: −5 |
+| Reply speed | ≤24h +8, ≤72h +4, ≤7d 0, ≤30d −8, slower −15, most never answered −15. Fewer than 40% of outside items answered within 7 days: −5 |
 | Vouch needed | −15, `Claim first` |
+| PRs auto-closed unless you're assigned or the issue is approved | −6, `Claim first` |
 
 **Repo-level skips:** not accepting outside PRs; AI ban when `uses_ai` is true; avoid list; archived; setup over 2× the disk budget. Before vetting: under the star floor, or no push in 120 days.
 

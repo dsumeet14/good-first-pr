@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://dsumeet14.github.io/good-first-pr/sitemap.xml

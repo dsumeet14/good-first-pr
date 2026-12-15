@@ -12,14 +12,14 @@ What each `discover` source does, what it typically yields, and what goes wrong.
 ## Sources
 
 ### `labels`: issue search by label in the user's languages
-`is:issue is:open no:assignee -linked:pr archived:false language:<L> label:"good first issue"|"help wanted" updated:>=<60d>`
-- Yield: lots of results (730 in the test run), **mostly tiny repos**: tutorial projects, bounty farms, personal repos. The star floor in `vet` removes about 90%.
+`is:issue is:open no:assignee -linked:pr archived:false language:<L> label:"good first issue","help wanted" updated:>=<60d>` (one query per language; comma-separated labels mean OR)
+- Yield: lots of results (730 in the test run), **mostly tiny repos**: tutorial projects, bounty farms, personal repos. The star floor in `vet` removes most of them.
 - Use it for breadth. Don't trust its ranking.
 - Pitfall: `language:` is the repo's main language, so docs issues in a TypeScript repo show up as TypeScript.
 
 ### `repos`: repo-first search, then labelled issues per repo
-`language:<L> stars:>=<floor> good-first-issues:>=3 pushed:>=<30d>` (sorted by stars) and `help-wanted-issues:>=3` (sorted by updated). Then it lists the repo's labels, picks the beginner/help-wanted ones (`good first issue`, `help wanted`, `contributions welcome`, `up-for-grabs`, `easy`…) and lists those issues through the core API.
-- Yield: fewer, much better candidates from active, popular repos (209 candidates from 23 repos in the test run).
+First the user's frameworks as GitHub topics (`topic:fastapi stars:>=<floor> good-first-issues:>=1 pushed:>=<30d>`; set `topics` in `profile.json` or the first 8 keywords are used), then per language: `good-first-issues:>=3` by stars, a 500–8,000★ band by recent activity, and `help-wanted-issues:>=3`. Then it lists the repo's labels, picks the beginner/help-wanted ones (`good first issue`, `help wanted`, `contributions welcome`, `up-for-grabs`, `easy`…) and lists those issues through the core API.
+- Yield: fewer, much better candidates from active, popular repos (371 candidates from 60 repos in the test run). Topic searches give the best fit.
 - Pitfall: famous repos (next.js, node) show up here, and their beginner issues are raced. The vetting step catches this (`Hot repo`).
 
 ### `deps`: libraries the user already depends on
@@ -29,7 +29,7 @@ Resolves `profile.dependencies` to GitHub repos (npm registry `…/<pkg>/latest`
 - Pitfall: monorepo packages resolve to the monorepo, and some packages point at a docs site instead of GitHub (left unresolved).
 
 ### `welcome`: issues where someone wrote "PRs welcome"
-`"PRs welcome" in:comments is:issue is:open no:assignee -linked:pr language:<L> updated:>=<120d>`, plus variants ("PR welcome", "happy to accept a PR", "would accept a PR", "contributions welcome", "open a PR").
+`"PRs welcome" OR "PR welcome" OR … in:comments is:issue is:open no:assignee -linked:pr language:<L> updated:>=<120d>`: two grouped queries per language (GitHub allows five `OR`s per query). One query per phrase hits the secondary limit within minutes.
 - The phrase can come from anyone. `vet` checks it was an OWNER/MEMBER/COLLABORATOR before giving the +12 bonus.
 - Yield: small but high quality when the maintainer said it. These are the best issues a newcomer can find.
 

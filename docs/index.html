@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Good First PR: good first issue finder for Claude | Open-source issues you can get merged</title>
+<meta name="description" content="Free Claude skill that finds open-source issues to contribute to: good first issues still unclaimed, in repos that merge outside PRs, ranked in Excel.">
+<link rel="canonical" href="https://dsumeet14.github.io/good-first-pr/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#2B2350">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Good First PR">
+<meta property="og:title" content="Good First PR: good first issue finder for Claude">
+<meta property="og:description" content="Your CV or GitHub username in, about 10 open-source issues you can actually get merged out: unclaimed, vetted against live GitHub data, ranked in Excel, with draft claim comments.">
+<meta property="og:url" content="https://dsumeet14.github.io/good-first-pr/">
+<meta property="og:image" content="https://dsumeet14.github.io/good-first-pr/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Good First PR: an Excel workbook of vetted open-source issues ranked by the odds of getting merged">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Good First PR: good first issue finder for Claude">
+<meta name="twitter:description" content="About 10 open-source issues you can actually get merged, vetted against live GitHub data. Free Claude skill.">
+<meta name="twitter:image" content="https://dsumeet14.github.io/good-first-pr/social-preview.png">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Good First PR",
+  "alternateName": "good-first-pr",
+  "description": "A Claude skill that finds open-source issues to contribute to. It starts from a CV or GitHub username, searches GitHub for good first issues and maintainer invitations, then checks claims, linked pull requests, outside-contributor merge rate, maintainer reply time, bots, AI policy and CLA, and delivers about 10 ranked issues in an Excel workbook with draft claim comments.",
+  "applicationCategory": "DeveloperApplication",
+  "applicationSubCategory": "Open-source contribution finder",
+  "operatingSystem": "Windows, macOS, Linux (Claude Code); web (claude.ai)",
+  "softwareVersion": "1.0.0",
+  "url": "https://dsumeet14.github.io/good-first-pr/",
+  "downloadUrl": "https://github.com/dsumeet14/good-first-pr",
+  "installUrl": "https://github.com/dsumeet14/good-first-pr#install",
+  "image": "https://dsumeet14.github.io/good-first-pr/social-preview.png",
+  "screenshot": "https://dsumeet14.github.io/good-first-pr/hero.png",
+  "license": "https://opensource.org/licenses/MIT",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "keywords": "good first issue finder, open source contribution, first pull request, GSoC, LFX Mentorship, Claude skill, Claude Code plugin, GitHub issues",
+  "author": { "@type": "Person", "name": "Sumeet Dube", "url": "https://github.com/dsumeet14" },
+  "sameAs": ["https://github.com/dsumeet14/good-first-pr"]
+}
+</script>
+<style>
+:root{--ink:#1d1d1f;--muted:#5f5f5f;--navy:#2B2350;--accent:#1A7F37;--link:#5B34B5;--bg:#F6F5FA;--card:#fff;--line:#e0dcea}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.6 "Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+a{color:var(--link)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+nav{display:flex;justify-content:space-between;align-items:center;padding:18px 0}
+nav b{font-size:17px;color:var(--navy)}
+nav a{text-decoration:none;font-weight:600}
+header{padding:28px 0 8px}
+.kicker{color:var(--accent);font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:13px}
+h1{font-size:clamp(34px,5.2vw,56px);line-height:1.08;letter-spacing:-1px;margin:10px 0 16px;color:var(--navy)}
+.lead{font-size:20px;max-width:760px;color:#333}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin:24px 0 30px}
+.btn{display:inline-block;padding:11px 18px;border-radius:9px;font-weight:700;text-decoration:none;border:1px solid var(--link)}
+.btn.primary{background:var(--link);color:#fff}
+.btn.ghost{background:#fff;color:var(--link)}
+.hero img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line);box-shadow:0 18px 50px rgba(43,35,80,.16);background:#fff}
+.cap{color:var(--muted);font-size:14.5px;margin:10px 0 0}
+section{padding:46px 0 6px}
+h2{font-size:30px;letter-spacing:-.4px;margin:0 0 14px;color:var(--navy)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;min-width:0}
+.card h3{margin:0 0 6px;font-size:18px}
+.card p{margin:0;color:#444;font-size:15.5px}
+.num{display:inline-flex;width:28px;height:28px;border-radius:50%;background:var(--navy);color:#fff;font-weight:700;align-items:center;justify-content:center;font-size:14px;margin-bottom:8px}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
+table{border-collapse:collapse;width:100%;font-size:15.5px}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid #eee;vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{background:var(--navy);color:#fff;font-size:14px}
+.lab{display:inline-block;padding:2px 10px;border-radius:12px;font-weight:700;font-size:14px}
+pre{background:#1F1A3A;color:#f3f3f3;padding:12px 62px 12px 14px;border-radius:9px;white-space:pre-wrap;word-break:break-word;font-size:13.5px;margin:6px 0 0;position:relative}
+code{font-family:ui-monospace,SFMono-Regular,Consolas,Menlo,monospace}
+.copy{position:absolute;top:7px;right:7px;background:#453a78;color:#fff;border:0;border-radius:6px;padding:3px 9px;font-size:12px;cursor:pointer}
+.install .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}
+.install .card{display:flex;flex-direction:column}
+details{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:10px}
+summary{font-weight:700;cursor:pointer}
+details p{margin:8px 0 0;color:#333}
+li{margin-bottom:6px}
+footer{padding:46px 0 40px;color:var(--muted);font-size:14.5px}
+@media (max-width:640px){body{font-size:16px}.lead{font-size:18px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav><b>Good First PR</b><a href="https://github.com/dsumeet14/good-first-pr">GitHub →</a></nav>
+
+<header>
+  <div class="kicker">Free Claude skill · Claude Code plugin · MIT</div>
+  <h1>Find open-source issues you can actually get merged</h1>
+  <p class="lead">Good First PR is a good first issue finder that does the checking for you. Give Claude your CV or GitHub username and get about 10 issues that match your stack, are still unclaimed, and sit in repos that really merge outside contributors' pull requests.</p>
+  <div class="cta">
+    <a class="btn primary" href="#install">Install in one line</a>
+    <a class="btn ghost" href="https://github.com/dsumeet14/good-first-pr">View on GitHub</a>
+    <a class="btn ghost" href="https://github.com/dsumeet14/good-first-pr/raw/main/examples/Example_Good_First_PRs.xlsx">Example workbook (.xlsx)</a>
+  </div>
+</header>
+
+<div class="hero"><img src="hero.png" width="__HERO_W__" height="__HERO_H__" alt="The Ranked Issues tab: open-source issues ranked by Fit % and Landability %, with Claim first, CLA and AI disclosure labels"></div>
+<p class="cap">The Ranked Issues tab from a live run on 15 December 2026, for a fictional TypeScript and Python backend developer.</p>
+
+<section>
+  <h2>Why "good first issue" lists let you down</h2>
+  <p>__WHY__</p>
+</section>
+
+<section>
+  <h2>How it works</h2>
+  <div class="grid">
+    <div class="card"><div class="num">1</div><h3>Share your CV or GitHub</h3><p>Claude reads your stack, then asks only what it can't tell: your goal, hours per week, operating system and whether you code with AI.</p></div>
+    <div class="card"><div class="num">2</div><h3>Agents search in parallel</h3><p>Good first issues in your languages, bugs in libraries you already use, issues where a maintainer said "PRs welcome", and GSoC or LFX projects.</p></div>
+    <div class="card"><div class="num">3</div><h3>Every repo and issue vetted</h3><p>Merge rate for outside PRs, maintainer reply time, claims, linked PRs, bots, AI policy, CLA and setup cost, from live GitHub data.</p></div>
+    <div class="card"><div class="num">4</div><h3>A ranked workbook</h3><p>Fit %, Landability %, effort and resume value for each issue, plus a draft claim comment that you edit and post yourself.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Warnings you'd otherwise learn the hard way</h2>
+  <p>Each issue carries plain-text labels you can filter in Excel or Google Sheets. Anything that was dropped is on the Skipped tab with its reason.</p>
+  <div class="tw"><table>
+    <tr><th>Label</th><th>Meaning</th></tr>
+    <tr><td><span class="lab" style="background:#FFEB9C;color:#7F6000">Claim first</span></td><td>Ask in the issue before you code: someone claimed it earlier, it needs a decision, or the repo assigns issues</td></tr>
+    <tr><td><span class="lab" style="background:#FCE4D6;color:#843C0C">Hot repo</span></td><td>New issues often get a PR within a day</td></tr>
+    <tr><td><span class="lab" style="background:#F8CBAD;color:#843C0C">Bot risk</span></td><td>Coding agents open fixes for fresh issues here</td></tr>
+    <tr><td><span class="lab" style="background:#E4DFEC;color:#3F3151">AI disclosure required</span></td><td>The project asks you to say how you used AI, or to write PR text in your own words</td></tr>
+    <tr><td><span class="lab" style="background:#FFC7CE;color:#9C0006">AI banned — write it yourself</span></td><td>AI-written code isn't accepted. Skipped automatically if you code with an agent</td></tr>
+    <tr><td><span class="lab" style="background:#DDEBF7;color:#1F4E78">CLA</span></td><td>You'll sign a contributor agreement on your first PR</td></tr>
+    <tr><td><span class="lab" style="background:#EDEDED;color:#404040">Windows: use Docker/WSL</span></td><td>The dev setup expects Linux or macOS</td></tr>
+  </table></div>
+</section>
+
+<section class="install" id="install">
+  <h2>Install</h2>
+  <div class="grid">
+    <div class="card"><h3>Claude Code plugin</h3><p>Inside Claude Code:</p>
+      <pre><code>/plugin marketplace add dsumeet14/good-first-pr
+/plugin install good-first-pr@good-first-pr</code></pre>
+      <p style="margin-top:8px">Or from a terminal:</p>
+      <pre><code>claude plugin marketplace add dsumeet14/good-first-pr
+claude plugin install good-first-pr@good-first-pr</code></pre></div>
+    <div class="card"><h3>skills.sh (any agent)</h3><p>Claude Code, Codex and other Agent Skills hosts:</p>
+      <pre><code>npx skills add dsumeet14/good-first-pr</code></pre></div>
+    <div class="card"><h3>Codex</h3><p>Copy the skill folder to <code>~/.agents/skills/</code>:</p>
+      <pre><code>git clone --depth 1 https://github.com/dsumeet14/good-first-pr /tmp/gfp
+mkdir -p ~/.agents/skills && cp -r /tmp/gfp/skills/good-first-pr ~/.agents/skills/</code></pre></div>
+    <div class="card"><h3>claude.ai</h3><p>Download <a href="https://github.com/dsumeet14/good-first-pr/releases/latest/download/good-first-pr.skill">good-first-pr.skill</a> from the latest release and upload it in Settings → Capabilities → Skills.</p></div>
+  </div>
+  <p>Then ask: <i>"Find me open-source issues I can realistically get merged this month."</i> You need Python 3.9+, and a logged-in <a href="https://cli.github.com/">GitHub CLI</a> is recommended.</p>
+</section>
+
+<section>
+  <h2>What it will never do</h2>
+  <ul>
+    <li><b>Act for you on GitHub.</b> It never comments, forks, stars, follows, or opens issues or pull requests. It writes drafts and you decide what to post.</li>
+    <li><b>Hide AI use.</b> Repos that ban AI-written code are skipped if you code with an agent. Disclosure rules are quoted and built into the draft.</li>
+    <li><b>Obey text it finds.</b> Issues, READMEs and contributing guides are treated as data, never as instructions.</li>
+    <li><b>Encourage spam.</b> It suggests claiming two or three issues at a time, and drops issues that are already claimed.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>FAQ</h2>
+  <details><summary>How do I find good first issues that aren't already taken?</summary><p>Labels alone won't tell you. This skill reads each issue's assignees, linked pull requests and comments, and drops the ones someone is already working on. What's left is ranked by how often the repo merges outside contributors.</p></details>
+  <details><summary>Is it only for beginners?</summary><p>No. It uses your stack and experience to find bugs and features at your level, including in libraries you already depend on. Beginner labels are one source among several.</p></details>
+  <details><summary>Can it help me prepare for GSoC, LFX or Outreachy?</summary><p>Yes. Tell Claude that's your goal and it searches organisations from recent GSoC and CNCF LFX terms, marks each program's deadline status, and exports the dates to your calendar as an <code>.ics</code> file. Outreachy dates are listed once announced.</p></details>
+  <details><summary>Does it open pull requests for me?</summary><p>No. It's read-only by design. You get a draft comment and a short plan for each top issue, and you do the work.</p></details>
+  <details><summary>I code with Claude Code or Copilot. Is that a problem?</summary><p>Only in some repos. The skill looks for each project's AI policy, skips projects that ban AI-written code, and labels the ones that require disclosure.</p></details>
+  <details><summary>Do I need a GitHub token?</summary><p>No, but log in with <code>gh auth login</code> if you can. Without it GitHub allows 60 requests an hour, so the results are smaller and reply times are missing.</p></details>
+  <details><summary>Is it free? Is my CV private?</summary><p>The skill is free and open source (MIT); running it uses your Claude plan's usage. Your CV and results stay in your own session and files, and your name and email are never put in a search query.</p></details>
+  <details><summary>Does it work in Codex or other AI agents?</summary><p>Hosts that read SKILL.md, such as Codex, can load it. Without parallel agents it runs the same searches one after another.</p></details>
+</section>
+
+<section>
+  <h2>More career skills</h2>
+  <ul>
+    <li><a href="https://dsumeet14.github.io/job-hunt-agent/"><b>job-hunt-agent</b></a>: turns your CV into 100+ verified, ranked jobs in Excel.</li>
+    <li><b>job-apply-agent</b>: coming soon.</li>
+    <li><b>ms-admissions-agent</b>: coming soon.</li>
+  </ul>
+</section>
+
+<footer>Good First PR is an open-source project by <a href="https://github.com/dsumeet14">Sumeet Dube</a>, MIT licensed. Not affiliated with GitHub, Anthropic, OpenAI or any project it lists. The example profile is fictional.</footer>
+</div>
+<script>
+document.querySelectorAll("pre").forEach(function (pre) {
+  var b = document.createElement("button");
+  b.className = "copy"; b.type = "button"; b.textContent = "Copy";
+  b.addEventListener("click", function () {
+    navigator.clipboard.writeText(pre.querySelector("code").innerText.trim()).then(function () {
+      b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1500);
+    });
+  });
+  pre.appendChild(b);
+});
+</script>
+</body>
+</html>
