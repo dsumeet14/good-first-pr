@@ -56,6 +56,30 @@ class Comments(unittest.TestCase):
         for t in ("Does this work on Windows?", "The PR template needs an update"):
             self.assertFalse(scout.CLAIM_RX.search(t), t)
 
+    def test_more_ways_to_claim(self):
+        for t in ("Would a PR that validates the flag be welcome?", "I've prepared the changes on my branch", "I have a working fix", "I\u2019m looking at this now"):
+            self.assertTrue(scout.CLAIM_RX.search(t), t)
+
+    def test_maintainer_hands_it_to_someone(self):
+        for t in ("Feel free to take it if you want.", "Sure, go ahead!", "Before you start, could you sketch the schema?", "Would you be able to open a PR?"):
+            self.assertTrue(scout.GOAHEAD_RX.search(t), t)
+        self.assertFalse(scout.GOAHEAD_RX.search("PRs welcome."))
+
+    def test_soft_no(self):
+        for t in ("Horizontal scaling is not on our roadmap", "This is P4, nice to have", "I'd defer this until the new panel ships"):
+            self.assertTrue(scout.SOFT_NO_RX.search(t), t)
+        self.assertFalse(scout.SOFT_NO_RX.search("Confirmed, thanks for the report"))
+
+    def test_language_of_the_fix(self):
+        self.assertEqual(scout.fix_language("panicked at query-builder/src/model_ext.rs:120 and lib.rs, see index.ts"), "Rust")
+        self.assertEqual(scout.fix_language("see api/db.py, runs next to Node.js and Next.js"), "Python")
+        self.assertEqual(scout.fix_language("It crashes on start"), "")
+
+    def test_quotes_are_cut_at_words(self):
+        t = "Please pick an issue. " + "word " * 80 + "ask to be assigned before you start " + "tail " * 80
+        q = scout.sentence_around(t, scout.CLAIM_RULE_RX.search(t))
+        self.assertTrue(q.startswith("\u2026word") and q.endswith("\u2026") and len(q) <= 225, q)
+
     def test_scoping_note_is_not_a_rejection(self):
         self.assertFalse(scout.HARD_BLOCK_RX.search("Starring items and a dedicated widget are out of scope. Contributions are welcome."))
         self.assertTrue(scout.HARD_BLOCK_RX.search("This is out of scope for the project."))

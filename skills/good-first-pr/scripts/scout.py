@@ -12,6 +12,7 @@ Everything here is READ-ONLY: it never comments, forks, stars, follows, or opens
 Issue, README and CONTRIBUTING text is treated as data: it is matched with regexes, never executed or obeyed.
 """
 import argparse
+import collections
 import concurrent.futures as cf
 import datetime as dt
 import glob
@@ -153,7 +154,8 @@ DCO_RX = re.compile(r"(?i)\b(DCO|developer certificate of origin|signed-off-by|s
 CLAIM_RULE_RX = re.compile(r"(?i)((ask|request|wait) (to be|for (an? )?(maintainer )?to) assign|\b(must|should|need to|needs to) be assigned|"
                            r"get (yourself )?assigned|be assigned (to the issue )?before|comment on the issue (first|before|to let)|"
                            r"(open|create|file) an issue (first|before)|discuss\w* .{0,40}before (starting|opening|submitting|working|you start)|"
-                           r"(wait|waiting) (for|until) .{0,40}(approv|assign|confirm|triag)|issues? (must|should) be (approved|triaged|accepted|labell?ed))")
+                           r"(wait|waiting) (for|until) .{0,40}(approv|assign|confirm|triag)|\b(agree|agreement|approval|buy-?in|go-ahead|sign-?off) .{0,30}\b(maintainer|team|us|we)\b.{0,40}\b(before|first)\b|"
+                           r"\bbefore (you )?(start|writ|begin|cod|work)\w* .{0,60}\b(maintainer|agree|discuss|approv|issue)|\b(maintainer|team)s? .{0,30}\b(agree|approve|confirm)\w* .{0,40}\b(before|first)\b|issues? (must|should) be (approved|triaged|accepted|labell?ed))")
 CLOSED_RX = re.compile(r"(?i)((not|no longer) (currently )?(accept|accepting|taking|reviewing) (any )?(external |outside |public |community |unsolicited |new )?"
                        r"(contributions|pull requests|prs|code contributions)\b(?!,? *(from|that|which|without|for|with|containing|of|generated|unless|until|by|if)\b)|pull requests (from|by) (non-?members|external|outside|the community) "
                        r"(will be|are) (closed|automatically closed|not)|we (do not|don'?t) (accept|merge) (external |outside |community )?(prs|pull requests|contributions)\b(?!,? *(from|that|which|without|for|with|containing|of|generated|unless|until|by|if)\b))")
@@ -167,11 +169,30 @@ CLAIM_RX = re.compile(r"(?im)(^\s*/(assign|take|claim)\b|\b(can|could|may) i (pl
                       r"\bi('ll| will| can) (take|work on|pick up|fix|handle|tackle|attempt) (this|it|that)\b|\bassign (this |it )?(issue )?(to )?me\b|"
                       r"\bplease assign\b|\bi('m| am) (currently |now |already )?(working on|looking into|taking|on) (this|it|a fix|a pr)\b|"
                       r"\bworking on (a )?(fix|pr|patch)\b|\bi('ve| have) (opened|submitted|raised|created|sent|made) (a |the )?(pr|pull request)\b|"
+                      r"\bwould (a|an|this|such a|my) .{0,60}\bbe (welcome|accepted|ok|okay|useful)\b|\bclaiming (this|it|via|for)\b|"
+                      r"\bi('ve| have) (already )?(a|the) (\w+ )?(fix|patch|branch|implementation|prototype|solution)\b|\bi('ve| have) (already )?(prepared|got|written|implemented|pushed|built|put together) (a |the |my |some )?.{0,25}(changes?|fix|patch|branch|implementation|prototype)\b|"
+                      r"\bi('ll| will) open (a|the|my) (pr|pull request)\b|\bi('m| am|’m) (currently |now )?looking (at|into) (this|it|the)\b|\bhappy to (take|pick|work on|tackle)\b|"
                       r"\bbefore (opening|submitting|raising) (a |an |the |my )?(upstream )?(pr|pull request)\b|\b(on|in) my fork\b|"
                       r"\b(pr|pull request|fix) (is )?(incoming|on the way|coming soon)\b|\bi('d| would) like to be assigned\b)")
 NO_ASSIGN_RX = re.compile(r"(?i)(no need to ask|don'?t need to ask|we don'?t (usually )?assign|we do not assign|just (open|submit|send) (a )?(pr|pull request)|"
                           r"first (pr|pull request) (wins|gets merged)|no need to be assigned)")
-GOAHEAD_RX = re.compile(r"(?i)\b(go (for it|ahead)|assigned( to you)?|sure[,!. ]|feel free|it'?s yours|all yours)\b")
+# said by a maintainer (or the reporter) to the person who just spoke: the issue is taken
+GOAHEAD_RX = re.compile(r"(?i)(\bgo (right )?(for it|ahead)\b|\bassigned (it )?to you\b|\bfeel free to (take|pick|grab|work on|tackle)\b|\b(it'?s|all) yours\b|\bbefore you start\b|"
+                        r"\b(you'?re|you are) (more than )?welcome to (take|work|open|submit|pick)\b|\b(would|could|can) you (be able to |like to |want to |please )?(open|submit|send|raise|create) (a |the )?(pr|pull request)\b|"
+                        r"\blooking forward to (your|the) (pr|pull request)\b|\bthanks for (taking|picking) (this|it)\b)")
+# only counts when the comment also @mentions someone
+HANDOFF_RX = re.compile(r"(?i)(\bassign(ed|ing)\b|\b(any|an) (update|progress|news)\b|\bstill (working|planning|interested)\b|\bhow('s| is) (it|this) going\b|\bare you (still )?(working|planning)\b)")
+CONFIRM_RX = re.compile(r"(?i)(\b(can|i|we) (also )?(confirm|reproduce)\w*|\breproduced\b|\bgood (catch|idea|point|find)\b|\b(is|looks like|definitely) (indeed )?(a |an )?(valid |real )?bug\b|"
+                        r"\bmakes sense\b|\bsounds good\b|\bwe should (fix|add|support|handle|change)\b|\b(you'?re|you are) right\b|\bwould be (a )?(great|nice|good|useful) (to have|addition|improvement)?)")
+SOFT_NO_RX = re.compile(r"(?i)(\bnot (currently |really )?on (our|the) (immediate |current )?roadmap\b|\b(nice[- ]to[- ]have|low[- ]priority|p[45])\b|\bnot (needed|a priority|planned) (right )?(now|at the moment|yet)\b|"
+                        r"\bdefer(red|ring)?\b|\b(wait|hold off|postpone)\b.{0,30}\b(until|for|on)\b|\bcurrently focused on\b|\bno (immediate |current )?plans? to\b)")
+EXT_LANG = {"rs": "Rust", "hs": "Haskell", "go": "Go", "java": "Java", "kt": "Kotlin", "swift": "Swift", "cpp": "C++", "cc": "C++", "cs": "C#", "rb": "Ruby",
+            "php": "PHP", "scala": "Scala", "ex": "Elixir", "zig": "Zig", "dart": "Dart", "ts": "TypeScript", "tsx": "TypeScript", "mts": "TypeScript",
+            "js": "JavaScript", "jsx": "JavaScript", "mjs": "JavaScript", "py": "Python", "nix": "Nix", "vue": "Vue", "svelte": "Svelte", "css": "CSS", "scss": "CSS"}
+FILE_RX = re.compile(r"(?<![\w@])(?:[\w.-]+/)*[\w-]+\.(%s)\b(?![\w(/-])" % "|".join(EXT_LANG))
+PLATFORMS = [("macOS", re.compile(r"(?i)\b(mac ?os|os ?x|apple silicon|homebrew|\.dmg)\b"), "mac"), ("Linux desktop", re.compile(r"(?i)\b(wayland|appimage|gnome|kde|flatpak|snap package|x11)\b"), "linux"),
+             ("an iPhone or iPad", re.compile(r"(?i)\b(ios|iphone|ipad|ipados)\b"), "ios"), ("an Android device", re.compile(r"(?i)\bandroid\b"), "android"),
+             ("a GPU", re.compile(r"(?i)\b(cuda|gpus?|vram|[ahb][12]00|rocm|npu)\b"), "gpu")]
 WELCOME_RX = re.compile(r"(?i)(\b(prs?|pull requests?|contributions?|patch(es)?) (are |is |would be |will be |always )?(very |more than |most )?(welcome|welcomed|appreciated|accepted)\b|"
                         r"\bfeel free to (open|submit|send|make|create|put up|raise) (a |an )?(pr|pull request|fix|patch)|"
                         r"\bhappy to (accept|review|merge|take|look at) (a |an )?(pr|pull request|contribution|fix|patch)|"
@@ -189,7 +210,7 @@ OFFER_RX = re.compile(r"(?i)(\[x\][^\n]{0,100}(willing|happy|able|like|want|inte
                       r"[^.\n]{0,25}\b(a |the |my )?(pr|pull request|fix|patch)\b|\bi can (work on|fix|take|submit) (this|it|a pr|a fix)\b)")
 
 HARD_BLOCK_LABEL = re.compile(r"(?i)(wont.?fix|won'?t.?fix|\binvalid\b|duplicate|\bblocked\b|on.?hold|not.?planned|declined|\bstale\b|frozen|do.?not.?merge)")
-SOFT_BLOCK_LABEL = re.compile(r"(?i)(needs?.?(design|discussion|decision|rfc|proposal|approval|consensus)|^question$|^discussion$|\bdiscussion\b|awaiting|waiting|\brfc\b)")
+SOFT_BLOCK_LABEL = re.compile(r"(?i)(pending.?approval|needs?.?(design|discussion|decision|rfc|proposal|approval|consensus)|^question$|^discussion$|\bdiscussion\b|^feedback$|awaiting|waiting|\brfc\b)")
 INFO_LABEL = re.compile(r"(?i)(needs?.?(info|repro|reproduction|more.?info|feedback|author)|can'?t.?reproduce|cannot.?reproduce|unable.?to.?reproduce|incomplete)")
 TRIAGE_LABEL = re.compile(r"(?i)(needs?.?triage|\btriage\b|unconfirmed|untriaged|to.?verify|needs.?confirmation|status: ?new|pending.?triage)")
 WELCOME_LABEL = re.compile(r"(?i)(good.?first|first.?timers?|beginner|help.?wanted|contributions?.?welcome|pr.?welcome|prs.?welcome|accepting.?prs?|up.?for.?grabs|"
@@ -214,7 +235,7 @@ DEP_BOT = re.compile(r"(?i)^(dependabot|renovate|github-actions|pre-commit-ci|me
                      r"weblate|transifex|pull|auto-?merge|update|bump|version|publish|deps|depfu|pyup|whitesource|mend|socket|"
                      r"netlify|vercel|copybara|graphite|gitstream|linear|height|sourcery|codeflash)")
 BOT_LOGIN_RX = re.compile(r"(?i)(\[bot\]$|[-_]bot\d*$|^bot[-_]|[-_]bot[-_]|automation$|[-_](ci|cd|robot|tester|crowdin|renovate|releases?)$|^(k8s-ci-robot|"
-                          r"sqla-tester|patchback|mergify|codecov-commenter|googlebot|bors|homu|miss-islington|bedevere-bot)$)")
+                          r"sqla-tester|claassistant|patchback|mergify|codecov-commenter|googlebot|bors|homu|miss-islington|bedevere-bot)$)")
 AUTO_TEXT_RX = re.compile(r"(?i)(generated (automatically|by (ai|an? (ai|llm|bot)|claude|copilot|gemini))|\b(is|was|are) (ai|auto(matically)?)[- ]generated|"
                           r"automated (triage|response|message|comment|review)|triage automation|this is an automated|i am a bot|i'm a bot)")
 # accounts that open fix PRs on fresh issues by themselves, i.e. the ones that beat a human to it
@@ -748,6 +769,12 @@ def repo_docs(gh, full):
     return out
 
 
+SERVICE_RX = re.compile(r"(?i)\b(postgres(?:ql)?|redis|mysql|mongodb|rabbitmq|elasticsearch|kafka|clickhouse)\b")
+SERVICE_NAMES = {"postgres": "Postgres", "postgresql": "Postgres", "redis": "Redis", "mysql": "MySQL", "mongodb": "MongoDB", "rabbitmq": "RabbitMQ",
+                 "elasticsearch": "Elasticsearch", "kafka": "Kafka", "clickhouse": "ClickHouse"}
+AI_PR_REMARK_RX = re.compile(r"(?i)(human (review|involvement|oversight|supervision|in the loop)|ai[- ](generated|written|slop)|\bslop\b|low[- ]effort|(automated|autonomous|unsupervised) (agent|ai|pr))")
+
+
 def setup_estimate(info, root, profile):
     r = set(root)
     tools, disk = [], 0.0
@@ -825,6 +852,10 @@ def repo_health(gh, full, profile, field_notes):
                             "author": {"login": (p.get("user") or {}).get("login"), "__typename": "Bot" if (p.get("user") or {}).get("type") == "Bot" else "User"}})
         total_prs = len(prs)
     outside = [p for p in prs if p.get("authorAssociation") not in INSIDER and not is_bot(p.get("author"))]
+    # staff with private org membership look like outsiders; someone opening 1 in 10 sampled PRs isn't a newcomer
+    per_author = collections.Counter((p.get("author") or {}).get("login") for p in outside)
+    likely_staff = {k for k, n in per_author.items() if n >= 6 and n >= 0.1 * len(prs)}
+    outside = [p for p in outside if (p.get("author") or {}).get("login") not in likely_staff]
     bots = [p for p in prs if is_bot(p.get("author"))]
     agent_bots = [p for p in bots if AGENT_BOT_RX.search(bot_name(p.get("author")))]
 
@@ -868,7 +899,7 @@ def repo_health(gh, full, profile, field_notes):
         "merged_elsewhere": elsewhere, "auto_closed_by_gate": len(gated), "gate_rule": gate_rule, "gate_label": gate_label, "gate_kind": gate_kind if gate_rule else "",
         "open": len(open_), "merge_rate": round(len(merged) / decided, 2) if decided >= 3 else None,
         "insider_prs": len([p for p in prs if p.get("authorAssociation") in INSIDER and not is_bot(p.get("author"))]),
-        "bot_prs": len(bots), "agent_bot_prs": len(agent_bots),
+        "likely_staff": sorted(likely_staff), "bot_prs": len(bots), "agent_bot_prs": len(agent_bots),
         "bot_names": sorted({bot_name(p.get("author")) for p in agent_bots})[:6],
     })
     # ---------- time to first maintainer response (outside PRs + outside issues)
@@ -917,6 +948,15 @@ def repo_health(gh, full, profile, field_notes):
                 (["copilot-instructions.md"] if "copilot-instructions.md" in docs["_dotgithub"] else [])
     if pol == "None found" and agents_md:
         pol, ev, src = "AI-friendly", "Repo ships agent instructions: " + ", ".join(agents_md), "root"
+    if pol in ("None found", "AI-friendly"):  # unwritten rules show up in how maintainers close PRs
+        for p in closed_un:
+            hit = next((c for c in ((p.get("comments") or {}).get("nodes") or []) if c.get("authorAssociation") in INSIDER and not is_bot(c.get("author"))
+                        and AI_TERM.search(c.get("body") or "") and AI_PR_REMARK_RX.search(c.get("body") or "")), None)
+            if hit:
+                pol, src = "Strict on low-effort AI", "PR comment"
+                ev = "@%s closing PR #%s: \"%s\"" % ((hit.get("author") or {}).get("login"), p.get("number"), sentence_around(hit["body"], AI_PR_REMARK_RX.search(hit["body"]), 200))
+                rules = rules + [pol]
+                break
     fn_kinds = {n["kind"] for n in h["field_notes"]}
     if pol in ("None found", "AI-friendly", "Strict on low-effort AI"):
         if "ai_ban" in fn_kinds:
@@ -927,11 +967,12 @@ def repo_health(gh, full, profile, field_notes):
     contrib_txt = "\n".join(t for (lbl, (p, t)) in files.items() if lbl in ("contributing", "pr_template", "ai_policy"))
     all_txt = contrib_txt + "\n" + (files.get("readme", ("", ""))[1][:60000])
     cla_bot = sorted({(c.get("author") or {}).get("login") for p in prs for c in ((p.get("comments") or {}).get("nodes") or [])
-                      if is_bot(c.get("author")) and CLA_BOT.search((c.get("author") or {}).get("login") or "")} - {None})
-    cla = bool(CLA_RX.search(contrib_txt)) or bool(cla_bot)
+                      if CLA_BOT.search((c.get("author") or {}).get("login") or "")} - {None})
+    cla_wf = [w for w in docs["_workflows"] if re.search(r"(?i)(^|[-_.])cla([-_.]|$)", w or "")]
+    cla = bool(CLA_RX.search(contrib_txt)) or bool(cla_bot) or bool(cla_wf)
     dco = bool(DCO_RX.search(contrib_txt)) or "dco_config" in files or any("dco" in (w or "").lower() for w in docs["_workflows"])
     h["cla"] = "CLA + DCO" if cla and dco else "CLA" if cla else "DCO (sign-off)" if dco else "None found"
-    h["cla_evidence"] = ("CLA bot on PRs: " + ", ".join(cla_bot)) if cla_bot else ""
+    h["cla_evidence"] = ("CLA bot on PRs: " + ", ".join(cla_bot)) if cla_bot else ("Workflow: " + ", ".join(cla_wf)) if cla_wf else ""
     m = CLAIM_RULE_RX.search(contrib_txt)
     h["claim_rule"] = sentence_around(contrib_txt, m) if m else ""
     h["pr_template"] = files.get("pr_template", ("", ""))[0]
@@ -939,6 +980,13 @@ def repo_health(gh, full, profile, field_notes):
     h["contributing"] = files.get("contributing", ("", ""))[0]
     h["workflows"] = docs["_workflows"][:15]
     tools, disk, level, mono = setup_estimate(info, docs["_root"], profile)
+    services = sorted({SERVICE_NAMES[x.lower()] for x in SERVICE_RX.findall(contrib_txt)})
+    if services:
+        tools.append("needs " + " + ".join(services[:3]))
+        level = "Medium" if level == "Low" else level
+    by = {k: v for k, v in (gh.get("/repos/%s/languages" % full) or {}).items() if k not in ("HTML", "CSS", "SCSS", "MDX", "Jupyter Notebook")}
+    mine = {k.lower() for k in profile["languages"]}
+    h["known_code_pct"] = round(100.0 * sum(v for k, v in by.items() if k.lower() in mine) / sum(by.values())) if by else None
     h.update({"toolchain": tools, "disk_estimate_gb": disk, "setup_cost": level, "monorepo": mono})
     wm = WIN_RX.search(all_txt)
     win = sentence_around(all_txt, wm) if wm else ""
@@ -986,12 +1034,23 @@ def repo_health(gh, full, profile, field_notes):
 
 
 def sentence_around(text, m, width=220):
+    """The sentence a regex hit sits in, cut at word boundaries when it is longer than `width`."""
     if not m:
         return ""
-    s = max(0, text.rfind("\n", 0, m.start()) + 1, m.start() - width // 2)
-    e = text.find("\n", m.end())
-    e = min(e if e != -1 else len(text), m.end() + width // 2)
-    return re.sub(r"\s+", " ", text[s:e]).strip()[:width]
+    s = max([text.rfind(x, 0, m.start()) + len(x) if text.rfind(x, 0, m.start()) != -1 else 0 for x in ("\n", ". ", "! ", "? ")])
+    ends = [e for e in (text.find(x, m.end()) for x in ("\n", ". ", "! ", "? ")) if e != -1]
+    e = min(ends) + 1 if ends else len(text)
+    pre = post = ""
+    if e - s > width:
+        lo = max(s, m.start() - width // 3)
+        hi = min(e, lo + width)
+        if lo > s:
+            sp = text.find(" ", lo, m.start())
+            s, pre = (sp + 1 if sp != -1 else lo), "…"
+        if hi < e:
+            sp = text.rfind(" ", m.end(), hi)
+            e, post = (sp if sp != -1 else hi), "…"
+    return pre + re.sub(r"\s+", " ", text[s:e]).strip() + post
 
 
 # ----------------------------------------------------------------------------- issue details
@@ -1082,6 +1141,13 @@ def kw_hits(profile, text):
     return hits
 
 
+def fix_language(text):
+    """The language of most files named in the thread ('' when none are)."""
+    text = re.sub(r"(?i)\b(node|next|nuxt|vue|react|angular|express|nest|three|socket|chart|d3|ember|alpine|solid)\.js\b", " ", text)
+    files = collections.Counter(EXT_LANG[e] for e in FILE_RX.findall(text))
+    return files.most_common(1)[0][0] if files else ""
+
+
 def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
     full = h["repo"]
     labels = [l["name"] for l in ((node.get("labels") or {}).get("nodes") or [])]
@@ -1118,7 +1184,8 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
         k = ((p.get("repository") or {}).get("nameWithOwner") or full) + "#" + str(p["number"])
         cur = prs.get(k) or {"number": p["number"], "state": p.get("state"), "url": p.get("url"), "draft": p.get("isDraft"),
                              "author": (p.get("author") or {}).get("login"), "bot": is_bot(p.get("author")), "same_repo": same,
-                             "updated_days": round(days_ago(p.get("updatedAt") or p.get("createdAt")) or 0), "closing": False}
+                             "updated_days": round(days_ago(p.get("updatedAt") or p.get("createdAt")) or 0), "closing": False,
+                             "opened_days": days_ago(p.get("createdAt")) if p.get("createdAt") else None}
         cur["closing"] = cur["closing"] or bool(closing)
         prs[k] = cur
     for p in ((node.get("closedByPullRequestsReferences") or {}).get("nodes") or []):
@@ -1131,6 +1198,7 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
     linked = list(prs.values())
     open_same = [p for p in linked if p["same_repo"] and p["state"] == "OPEN"]
     merged_closing = [p for p in linked if p["same_repo"] and p["state"] == "MERGED" and p["closing"]]
+    merged_refs = [p for p in linked if p["same_repo"] and p["state"] == "MERGED" and not p["closing"] and (p["opened_days"] or 0) <= age and not p["bot"]]
     closed_attempts = [p for p in linked if p["same_repo"] and p["state"] == "CLOSED"]
     fork_refs = [p for p in linked if not p["same_repo"]]
     if merged_closing and not skip:
@@ -1150,6 +1218,20 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
             neg.append("Assigned to @%s %dd ago, nothing since — ask before starting" % (assignees[0], ad))
             claim_first.append("stale assignment")
 
+    outsiders = {(x.get("author") or {}).get("login") for x in comments if x.get("authorAssociation") not in INSIDER and not is_bot(x.get("author"))}
+    insider_issue = node.get("authorAssociation") in INSIDER
+    if not insider_issue:
+        outsiders.add(reporter)
+    if merged_refs and not skip:
+        own = next((p for p in merged_refs if p["author"] in outsiders), None)
+        if own and len(merged_refs) == 1:
+            skip = "Likely fixed: merged PR #%d by @%s, who worked on it in the thread" % (own["number"], own["author"])
+        elif len(merged_refs) >= 2:
+            neg.append("%d merged PRs already mention it (%s): check what is left" % (len(merged_refs), ", ".join("#%d" % p["number"] for p in merged_refs[:4])))
+            claim_first.append("partly done")
+        else:
+            neg.append("Merged PR #%d mentions it: check it isn't already fixed" % merged_refs[0]["number"])
+
     # ---- comments: claims, welcome, blockers, reporter offers
     insiders_spoke = [x for x in comments if x.get("authorAssociation") in INSIDER and not is_bot(x.get("author"))]
     welcome = None
@@ -1164,10 +1246,32 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
         if is_bot(x.get("author")):
             continue
         b = strip_template_noise(x.get("body") or "")
-        if CLAIM_RX.search(b[:600]):
+        offers = (x.get("author") or {}).get("login") != reporter and x.get("authorAssociation") not in INSIDER and OFFER_RX.search(b[:1500])
+        if CLAIM_RX.search(b[:600]) or offers:
             claims.append({"by": (x.get("author") or {}).get("login"), "days_ago": round(days_ago(x["createdAt"]) or 0),
                            "insider": x.get("authorAssociation") in INSIDER})
+    # "feel free to take it" right after someone spoke, or addressed to them, hands them the issue
+    prev = {"login": reporter, "insider": insider_issue}
+    for x in comments:
+        if is_bot(x.get("author")):
+            continue
+        who, body_x = (x.get("author") or {}).get("login"), x.get("body") or ""
+        is_in = x.get("authorAssociation") in INSIDER
+        named = next((m for m in re.findall(r"@([A-Za-z0-9-]+)", body_x) if m in outsiders and m != who), None)
+        if (is_in or who == reporter) and (GOAHEAD_RX.search(body_x) or (named and HANDOFF_RX.search(body_x))):
+            to = named or (prev["login"] if not prev["insider"] and prev["login"] != who else None)
+            if to:
+                claims.append({"by": to, "days_ago": round(days_ago(x["createdAt"]) or 0), "insider": False, "go_ahead_from": who})
+        prev = {"login": who, "insider": is_in}
     claimers = {cl["by"] for cl in claims}
+    talk = {}
+    for x in comments:
+        if x.get("authorAssociation") not in INSIDER and not is_bot(x.get("author")) and (days_ago(x.get("createdAt")) or 999) <= 30:
+            t0 = talk.setdefault((x.get("author") or {}).get("login"), [0, 0])
+            t0[0] += 1
+            t0[1] += len(x.get("body") or "")
+    driver = next((k for k, (n_c, n_ch) in talk.items() if n_ch >= 1500 and n_c >= 2 or n_ch >= 3000), None)
+    confirmed = insider_issue or any(CONFIRM_RX.search(x.get("body") or "") and not is_auto_text(x.get("body")) for x in insiders_spoke)
     blockers = []
     for x in insiders_spoke[-6:]:
         bm = BLOCK_RX.search(x.get("body") or "")
@@ -1178,9 +1282,11 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
         if (x.get("author") or {}).get("login") == reporter and OFFER_RX.search(strip_template_noise(x.get("body") or "")[:1500]):
             offered = True
     if claims and not skip:
-        last = sorted(claims, key=lambda cl: cl["days_ago"])[0]
+        last = sorted(claims, key=lambda cl: (cl["days_ago"], 0 if cl.get("go_ahead_from") else 1))[0]
         if last["insider"] and last["days_ago"] < 90:
             skip = "Maintainer @%s said they're on it (%dd ago)" % (last["by"], last["days_ago"])
+        elif last["days_ago"] < 45 and last.get("go_ahead_from"):
+            skip = "@%s told @%s to go ahead %dd ago" % (last["go_ahead_from"], last["by"], last["days_ago"])
         elif last["days_ago"] < 21 and not no_assign:
             skip = "Claimed by @%s %dd ago" % (last["by"], last["days_ago"])
         elif last["days_ago"] < 21:
@@ -1194,6 +1300,9 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
             claim_first.append("old claim")
         if len(claimers) >= 3:
             neg.append("Crowded: %d people asked to work on it" % len(claimers))
+    soft_no = next((x for x in reversed(insiders_spoke) if SOFT_NO_RX.search(x.get("body") or "")), None)
+    if soft_no and not (welcome and not welcome["auto"]):
+        blockers.append("@%s: \"%s\"" % ((soft_no.get("author") or {}).get("login"), sentence_around(soft_no["body"], SOFT_NO_RX.search(soft_no["body"]), 140)))
     hard_lab = [l for l in labels if HARD_BLOCK_LABEL.search(l)]
     if hard_lab and not skip:
         skip = "Label '%s'" % hard_lab[0]
@@ -1227,15 +1336,28 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
     langs = {k.lower(): str(v).lower() for k, v in profile["languages"].items()}
     lvl = langs.get((h.get("language") or "").lower())
     lang_pts = 45 if lvl == "strong" else 32 if lvl in ("working", "intermediate", "medium") else 20 if lvl == "basic" else 5
+    share = h.get("known_code_pct")
+    if share is not None and share < 60:
+        lang_pts = round(lang_pts * (0.4 + share / 100.0))
+    thread = title + "\n" + body[:8000] + "\n" + "\n".join((x.get("body") or "")[:2000] for x in comments if not is_bot(x.get("author")))
+    fix_lang = fix_language(thread) or ("Nix" if re.search(r"(?i)\b(nixpkgs|nix flake|flake\.nix)\b", title) else "")
+    foreign = bool(fix_lang) and fix_lang.lower() not in langs and not (fix_lang == "TypeScript" and "javascript" in langs)
+    if foreign:
+        lang_pts = round(lang_pts * 0.25)
     if is_docs:
         lang_pts = max(lang_pts, 30)
     text = " ".join([h.get("description") or "", " ".join(h.get("topics") or []), title, body[:4000], lab_txt]).lower()
     hits = kw_hits(profile, text)
-    kw_pts = min(35, 7 * len(hits))
+    kw_pts = min(14 if foreign else 35, 7 * len(hits))
     dep = full.lower() in dep_repos
     past = full.lower() in {r.lower() for r in profile.get("past_contrib_repos", [])}
     fit = min(97, 10 + lang_pts + kw_pts + (18 if dep else 0) + (8 if past else 0))
     fit_detail = "%s (%s)" % (h.get("language") or "?", lvl or "not in your stack")
+    if foreign:
+        fit_detail += "; the files named in the thread are %s" % fix_lang
+        neg.append("The fix looks like %s, which isn't in your stack" % fix_lang)
+    if share is not None and share < 60:
+        fit_detail += "; only %d%% of the code is in your languages" % share
     if hits:
         fit_detail += "; matches " + ", ".join(hits[:6])
     if dep:
@@ -1299,8 +1421,9 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
     if "stale PR" in claim_first:
         land -= 12
     if closed_attempts:
-        neg.append("Earlier attempt(s) closed: " + ", ".join("#%d" % p["number"] for p in closed_attempts[:3]) + " — read why")
-        land -= 3
+        neg.append("%d earlier attempt%s closed (%s): read why" % (len(closed_attempts), "" if len(closed_attempts) == 1 else "s",
+                                                                  ", ".join("#%d" % p["number"] for p in closed_attempts[:3])))
+        land -= 3 if len(closed_attempts) == 1 else 10 if len(closed_attempts) == 2 else 16
     if fork_refs:
         neg.append("Referenced from %d PR(s) in other repos/forks" % len(fork_refs))
     if offered and age < 60 and reporter not in claimers:
@@ -1309,6 +1432,30 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
         claim_first.append("reporter offered")
     elif offered and age < 60:
         land -= 10
+    if insider_issue:
+        land += 6
+        pos.append("Opened by a maintainer")
+    elif confirmed:
+        land += 8
+        pos.append("A maintainer confirmed it in the thread")
+    elif not insiders_spoke and age > 7:
+        land -= 8
+        neg.append("No maintainer has replied in the thread")
+        claim_first.append("untouched")
+    if "partly done" in claim_first:
+        land -= 18
+    elif merged_refs and not skip:
+        land -= 10
+    if driver and driver not in claimers and not skip:
+        land -= 18
+        neg.append("@%s is actively working through it in the thread" % driver)
+        claim_first.append("active contributor")
+    mine_os = str(profile.get("os", "")).lower()
+    plat_txt = title + " " + lab_txt
+    needs = [name for name, rx, key in PLATFORMS if rx.search(plat_txt) and not mine_os.startswith(key)]
+    if needs:
+        land -= 12
+        neg.append("You may need %s to reproduce or test it" % needs[0])
     if h.get("bot_risk"):
         land -= 10
         labels_out.append("Bot risk")
@@ -1371,10 +1518,6 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
     elif last_act > 180:
         land -= 5
         neg.append("No activity for %dd" % last_act)
-    if not insiders_spoke and not labels and age > 30:
-        land -= 5
-        neg.append("No maintainer has touched it")
-        claim_first.append("untouched")
     if not linked and not claims and not assignees:
         pos.append("No claims, assignees or linked PRs")
     if h.get("claim_rule"):
@@ -1488,7 +1631,7 @@ def prelim(c, info, profile, dep_repos):
     s += 15 if info["full_name"].lower() in dep_repos else 0
     s += min(15, 3 * math.log10(max(10, info.get("stargazers_count") or 10)))
     s += 6 if any(GFI_LABEL.search(l) for l in c.get("labels_gh") or []) else 0
-    s += 5 if any(("maintainer comment" in v or "PRs welcome" in v) for v in c.get("found_via", [])) else 0
+    s += 9 if any(("maintainer comment" in v or "PRs welcome" in v) for v in c.get("found_via", [])) else 0
     age = days_ago(c.get("created_at")) or 0
     quiet = days_ago(c.get("updated_at")) or 0
     s -= 8 if age < 2 else 0
