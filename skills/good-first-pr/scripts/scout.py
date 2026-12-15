@@ -1061,6 +1061,7 @@ def sentence_around(text, m, width=220):
     """The sentence a regex hit sits in, cut at word boundaries when it is longer than `width`."""
     if not m:
         return ""
+    text = re.sub(r"(?<=[a-z,;:])\n(?=[a-z`(])", " ", text)  # undo hard wrapping, keeping every offset
     s = max([text.rfind(x, 0, m.start()) + len(x) if text.rfind(x, 0, m.start()) != -1 else 0 for x in ("\n", ". ", "! ", "? ")])
     ends = [e for e in (text.find(x, m.end()) for x in ("\n", ". ", "! ", "? ")) if e != -1]
     e = min(ends) + 1 if ends else len(text)

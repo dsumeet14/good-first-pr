@@ -105,7 +105,7 @@ def main():
         ask = "Could you assign it to me, or let me know if someone is already on it?"
         scope = h.get("claim_rule_scope")
         if r.get("ask"):  # written by the reviewer
-            ask = r["ask"]
+            ask = r["ask"] + (" If it does, could you assign it to me?" if scope == "assign" and "assign" not in r["ask"].lower() else "")
         elif "decision" in reasons:
             ask = "Before I start, which approach would you prefer? <ADD THE SPECIFIC QUESTION AFTER READING THE THREAD>"
         elif scope == "assign":
@@ -114,6 +114,8 @@ def main():
             ask = "Does this plan sound right to you before I start?"
         elif "triage" in reasons or "untouched" in reasons:
             ask = "Could a maintainer confirm this is wanted before I open a PR?"
+        if r.get("opener"):  # some projects have a workflow that looks for a set phrase
+            opener = r["opener"]
         understanding = ("My understanding: %s" % summary) if summary else "<ONE SENTENCE IN YOUR WORDS: WHAT IS BROKEN OR MISSING>"
         # the public comment gets the approach only: chores like "sign the CLA" or "read X first" stay in your private plan
         public = r.get("approach") or [p for p in plan if not PRIVATE_STEP.search(p)] or plan
@@ -130,7 +132,7 @@ def main():
                  "## Before you post", "",
                  "- [ ] Re-read the thread: checked on %s with no assignee, no open PR and no recent claim. Re-check: things move fast." % a.today]
         if h.get("claim_rule"):
-            lines.append("- [ ] Contributing guide says: \"%s\"" % h["claim_rule"])
+            lines.append("- [ ] Contributing guide says%s: \"%s\"" % (" (for features and large changes)" if h.get("claim_rule_scope") == "big" else "", h["claim_rule"]))
         if h.get("pr_rule"):
             lines.append("- [ ] This repo has its own PR process: \"%s\"" % h["pr_rule"])
         if pol == "Ban":
@@ -155,7 +157,7 @@ def main():
                       "- %s" % opener, "- What you understood the problem to be (one sentence).",
                       "- Your plan in 2–3 short steps (see below).", "- %s" % ask, ""]
         else:
-            comment = [opener, "", understanding, "", "Plan:", public_txt, "", ask]
+            comment = [opener, "", understanding, ""] + (["Plan:", public_txt] if len(public) > 1 else ["Plan: " + public_txt]) + ["", ask]
             if disclose:
                 comment += ["", "_Disclosure: an AI assistant helped me find this issue and draft this comment._"]
             lines += ["```markdown"] + comment + ["```", "",

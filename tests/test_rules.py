@@ -81,6 +81,17 @@ class Comments(unittest.TestCase):
         self.assertEqual(scout.fix_language("see api/db.py, runs next to Node.js and Next.js"), "Python")
         self.assertEqual(scout.fix_language("It crashes on start"), "")
 
+    def test_mask_people(self):
+        from common import mask_people
+        self.assertEqual(mask_people("Claimed by @jo-doe 3d ago, see #12"), "Claimed by @someone 3d ago, see #12")
+        self.assertEqual(mask_people("mail jo@example.org"), "mail <email>")
+        for same in ("@graphile/simplify-inflection ignores it", "mAP@0.5 versus", "the flag `@aws-cdk/aws-s3:useBucketPolicy`"):
+            self.assertEqual(mask_people(same), same)
+
+    def test_wrapped_quote(self):
+        text = "Comment on one and wait for the confirmation before you start, so two people\ndon't take the same issue. Next."
+        self.assertEqual(scout.claim_rule(text)[0], "Comment on one and wait for the confirmation before you start, so two people don't take the same issue.")
+
     def test_claim_rules(self):
         cases = {
             "Before you start working on an issue, please comment on the issue and wait for it to be assigned to you.": "assign",

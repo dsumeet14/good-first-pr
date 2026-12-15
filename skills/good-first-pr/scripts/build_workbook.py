@@ -21,7 +21,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import DEADLINE_LABELS, LABELS, deadline_label, overall_score, utf8_output  # noqa: E402
+from common import DEADLINE_LABELS, LABELS, deadline_label, mask_people, overall_score, utf8_output  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -58,7 +58,7 @@ def apply_reviews(run, ranked, skipped, repos, profile):
             if not r:
                 continue
             n += 1
-            for k in ("fit_pct", "landability_pct", "effort", "resume_value", "first_step", "summary", "why", "plan_hint", "approach", "ask"):
+            for k in ("fit_pct", "landability_pct", "effort", "resume_value", "first_step", "summary", "why", "plan_hint", "approach", "ask", "opener"):
                 if o.get(k) not in (None, ""):
                     r[k] = o[k]
             if o.get("risks_add"):
@@ -153,6 +153,7 @@ def main():
     ap.add_argument("--out", default="Good_First_PRs.xlsx")
     ap.add_argument("--today", default=dt.date.today().isoformat())
     ap.add_argument("--top", type=int, default=10, help="how many issues get claim drafts (marked in the sheet)")
+    ap.add_argument("--mask-people", action="store_true", help="replace GitHub handles and emails with @someone, for a workbook you want to share publicly")
     a = ap.parse_args()
     today = dt.date.fromisoformat(a.today)
     vetted = jload(os.path.join(a.run, "vetted.json"))
@@ -379,6 +380,13 @@ def main():
     for r in range(2, len(rows) + 2):
         wh.cell(row=r, column=1).font = bold
     contains_rules(wh, "A2:A%d" % (len(rows) + 1), "A2", [(l, bg, fg) for (l, bg, fg) in LABELS])
+
+    if a.mask_people:
+        for sheet in wb.worksheets:
+            for row in sheet.iter_rows():
+                for c in row:
+                    if isinstance(c.value, str) and "@" in c.value:
+                        c.value = mask_people(c.value)
 
     wb.move_sheet("How to Read", offset=-3)
     wb.active = 1

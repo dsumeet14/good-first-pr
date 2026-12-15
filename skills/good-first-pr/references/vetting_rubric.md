@@ -91,7 +91,7 @@ Write `<run>/review_<agent>.json`, a JSON list:
   {"repo": "owner/repo", "ai_policy": "Disclosure required", "ai_evidence": "Docs site: 'Please disclose any use of AI tools in your PR description.'", "claim_rule": "…"}
 ]
 ```
-`plan_hint` is the user's private plan. `approach` (one to three sentences) and `ask` (one question) are what goes into the public claim comment, so write them for the maintainer: no to-dos, and nothing you haven't checked.
+`plan_hint` is the user's private plan. `approach` (one to three sentences) and `ask` (one question) are what goes into the public claim comment, so write them for the maintainer: no to-dos, and nothing you haven't checked. Add `opener` when the project's claim bot looks for a set phrase.
 Only include the fields you're changing. Scores are recomputed from your values. `vet` reads these files too: a re-run keeps every issue you approved, drops the ones you rejected (without swapping in others nobody has read; raise `--per-repo` to see more), and adds an issue you picked yourself even if discovery never returned it. Never post, react or assign anything.
 
 ## D. Hand-check before delivering (the orchestrator does this for the top 10)

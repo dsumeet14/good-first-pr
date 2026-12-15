@@ -1,4 +1,5 @@
 """Shared vocabulary and scoring for good-first-pr (standard library only)."""
+import re
 import datetime as dt
 
 # Issue labels shown in the workbook, highest priority first (the cell fill follows the first one present).
@@ -70,3 +71,9 @@ def utf8_output():
             stream.reconfigure(encoding="utf-8", errors="replace")
         except (AttributeError, ValueError):
             pass
+
+
+def mask_people(text):
+    """Hide GitHub handles and email addresses, but keep scoped packages (@scope/name) and things like mAP@0.5."""
+    text = re.sub(r"[\w.+-]+@[\w-]+(\.[\w-]+)*\.[A-Za-z]{2,}\b", "<email>", text)
+    return re.sub(r"(?<![\w/@.])@(?!someone\b)[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?![\w-]*/)(?![\w-])", "@someone", text)
