@@ -529,16 +529,22 @@ def cmd_discover(a):
         # the user's frameworks as GitHub topics: far better fit than language alone
         topics = [re.sub(r"[^a-z0-9-]", "", k.lower().replace(" ", "-")) for k in profile.get("topics") or profile["keywords"][:8]]
         qs = [("topic:%s stars:>=%d good-first-issues:>=1" % (t, floor), "updated") for t in dict.fromkeys(topics) if t] + qs
+        mine = {k.lower() for k in profile["languages"]}
+        batches = []
         for q, sort in qs:
             q += " pushed:>=%s archived:false" % day(30)
             queries.append(q + " sort:" + sort)
-            for r in gh.search_repos(q, sort=sort, per_page=a.per_query, max_pages=1):
-                if r["full_name"] not in seen:
-                    seen.append(r["full_name"])
-        notes.append("%d repos found, issues listed for %d" % (len(seen), min(len(seen), a.max_repos)))
-        for repo in seen[: a.max_repos]:
-            got, picked = list_labeled_issues(gh, repo, per_label=15)
-            cands += got
+            batches.append([r["full_name"] for r in gh.search_repos(q, sort=sort, per_page=a.per_query, max_pages=1)
+                            if (r.get("language") or "").lower() in mine])
+        # take one repo from each query in turn, so no single query fills the list
+        for i in range(max([len(b) for b in batches] or [0])):
+            for b in batches:
+                if i < len(b) and b[i] not in seen:
+                    seen.append(b[i])
+        notes.append("%d repos found in your languages, issues listed for %d" % (len(seen), min(len(seen), a.max_repos)))
+        with cf.ThreadPoolExecutor(max_workers=4 if gh.authed else 1) as ex:
+            for got, _ in ex.map(lambda r: list_labeled_issues(gh, r, per_label=15), seen[: a.max_repos]):
+                cands += got
     elif src == "deps":
         cache = jload(os.path.join(a.run, "deps_resolved.json"), {})
         slugs = {}
@@ -1586,8 +1592,8 @@ def main():
     p = sub.add_parser("discover")
     p.add_argument("--source", required=True, choices=["labels", "repos", "deps", "welcome", "programs", "targets"])
     p.add_argument("--pages", type=int, default=2)
-    p.add_argument("--per-query", type=int, default=15)
-    p.add_argument("--max-repos", type=int, default=60)
+    p.add_argument("--per-query", type=int, default=20)
+    p.add_argument("--max-repos", type=int, default=100)
     p = sub.add_parser("vet")
     p.add_argument("--max-repos", type=int, default=60)
     p.add_argument("--per-repo", type=int, default=3)

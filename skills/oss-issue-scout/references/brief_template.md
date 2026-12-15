@@ -32,6 +32,7 @@ Fill it from the CV, `github_profile.json` (from `scout.py profile`) and the int
 | `goal` | `resume` · `program:gsoc` · `program:lfx` · `program:outreachy` · `learning` · `project:<owner/repo>` |
 | `languages` | GitHub language names (`TypeScript`, `Python`, `C#`, `C++`…) → `strong` / `working` / `basic` |
 | `keywords` | Frameworks, tools and domains, lowercase. Prefer specific words (`sqlalchemy`) over generic ones (`backend`). |
+| `topics` | Optional. GitHub topics for the repo search (`fastapi`, `nestjs`, `nodejs`). Without it the first 8 keywords are used, so put frameworks first. |
 | `dependencies` | Package names per ecosystem: `npm`, `pypi`, `go` (module paths), `crates`. Resolved to GitHub repos by `discover --source deps`. |
 | `uses_ai` | `true` if they'll code with an AI agent. AI-banned repos are skipped and disclosure repos are flagged. |
 | `os` | `windows` / `macos` / `linux`. Windows adds the WSL/Docker flag where a project needs it. |

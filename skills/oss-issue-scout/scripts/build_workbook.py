@@ -104,6 +104,22 @@ def safe_url(u):
     return bool(u) and bool(re.fullmatch(r"https://github\.com/[^\s\x00-\x1f\x7f]+", str(u)))
 
 
+def plain(text, limit=260):
+    """Issue bodies are Markdown: strip the syntax so a cell reads like a sentence."""
+    t = re.sub(r"```.*?(```|$)", " ", text or "", flags=re.S)
+    t = re.sub(r"!\[[^\]]*\]\([^)]*\)|<[^>\s][^>]*>", " ", t)
+    t = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", t)
+    t = re.sub(r"(?i)#{1,6}\s*(describe the (bug|issue|feature)|description|summary|bug report|is your feature request[^?]*\?|problem|context|overview|"
+               r"what happened\??|current behaviou?r|background|prerequisites|checklist)\b:?", " ", t)
+    t = re.sub(r"- \[[ xX]\][^-#]*", " ", t)
+    t = re.sub(r"(^|\s)#{1,6}\s+|[*`]{1,3}|(^|\s)>\s", " ", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    if len(t) <= limit:
+        return t
+    cut = t[:limit].rsplit(" ", 1)[0]
+    return cut + "…"
+
+
 def claim_path(r):
     owner, name = r["repo"].split("/")
     return "claims/%s-%s-%d.md" % (owner, name, r["number"])
@@ -180,8 +196,14 @@ def main():
                 if cell.alignment is None or not cell.alignment.horizontal:
                     cell.alignment = wrap
                 cell.border = border
-            if height:
-                ws.row_dimensions[r].height = height
+            if height:  # tall enough for the longest wrapped cell, within limits
+                need = 1
+                for c in range(1, ncols + 1):
+                    w = ws.column_dimensions[get_column_letter(c)].width or 10
+                    v = ws.cell(row=r, column=c).value
+                    if isinstance(v, str) and not v.startswith("https://"):
+                        need = max(need, -(-len(v) * 1.12 // w))
+                ws.row_dimensions[r].height = max(30, min(height, 13.5 * need + 4))
         ws.auto_filter.ref = "A1:%s%d" % (get_column_letter(ncols), max(nrows + 1, 2))
 
     def contains_rules(ws, rng, first_cell, rules):
@@ -202,8 +224,8 @@ def main():
     # ------------------------------------------------------------------ Ranked Issues
     ws = wb.active
     ws.title = "Ranked Issues"
-    COLS = [("Rank", 6), ("Issue", 44), ("Repo", 24), ("Labels", 26), ("Score", 7), ("Fit %", 7), ("Landability %", 10), ("Effort", 7),
-            ("Resume Value", 9), ("What it's about", 46), ("Why it's landable", 48), ("Risks / watch-outs", 48), ("First step", 30),
+    COLS = [("Rank", 6), ("Issue", 44), ("Repo", 24), ("Labels", 26), ("Score", 9), ("Fit %", 8), ("Landability %", 14), ("Effort", 9),
+            ("Resume Value", 11), ("What it's about", 46), ("Why it's landable", 48), ("Risks / watch-outs", 48), ("First step", 30),
             ("Claim draft", 22), ("Age (days)", 7), ("Last activity (days ago)", 9), ("Comments", 8), ("Repro", 8), ("Linked PRs", 22),
             ("Program", 18), ("Program Deadline", 14), ("Deadline date", 11), ("Repo: outside PRs merged (90d)", 13),
             ("Repo: median first reply", 11), ("AI policy", 16), ("CLA / DCO", 11), ("Base branch", 10), ("Setup", 30),
@@ -214,7 +236,7 @@ def main():
         dl = r.get("deadline") or {}
         mr = h.get("merge_rate")
         linked = ", ".join("#%s %s%s" % (p["number"], p["state"].lower(), "" if p["same_repo"] else " (fork)") for p in r.get("linked_prs", [])[:4])
-        summary = r.get("summary") or r.get("body_excerpt", "")[:260]
+        summary = r.get("summary") or plain(r.get("body_excerpt", ""))
         row = [i, r["title"], r["repo"], " · ".join(r.get("labels", [])), r["score"], r["fit_pct"], r["landability_pct"], r["effort"],
                r["resume_value"], summary, r.get("why", ""), r.get("risks", ""), r.get("first_step", ""),
                claim_path(r) if i <= a.top else "", r.get("age_days"), r.get("last_activity_days"), r.get("comments"), r.get("repro"),
@@ -233,7 +255,7 @@ def main():
         for col in (1, 5, 6, 7, 8, 9, 15, 16, 17, 18, 21, 22):
             ws.cell(row=i + 1, column=col).alignment = center
     n = len(ranked)
-    finish(ws, len(COLS), n, height=96)
+    finish(ws, len(COLS), n, height=112)
     last = max(n + 1, 2)
     contains_rules(ws, "D2:D%d" % last, "D2", LABELS)
     scale(ws, "E2:E%d" % last, 30, 50, 75)
@@ -257,7 +279,6 @@ def main():
           ("PR template (checkboxes)", 22), ("Base branch", 10), ("CI workflows", 30), ("Toolchain", 26), ("Est. disk (GB)", 8),
           ("Setup cost", 8), ("Windows note", 40), ("Field notes (dated, re-checked)", 44), ("Checked", 10), ("Link", 34)]
     header(wr, RC)
-    used = {r["repo"] for r in ranked} | {s["repo"] for s in skipped if s.get("stage") in ("vetted", "reviewed")}
     hrows = sorted([h for k, h in repos.items() if not h.get("error")], key=lambda h: (h["repo"] not in {r["repo"] for r in ranked}, -(h.get("stars") or 0)))
     for j, h in enumerate(hrows, 2):
         mr = h.get("merge_rate")
