@@ -1,4 +1,4 @@
-"""Build the oss-issue-scout Excel workbook from a run directory.
+"""Build the good-first-pr Excel workbook from a run directory.
 
 Usage:
   python build_workbook.py --run <run_dir> --out <file.xlsx> [--today YYYY-MM-DD] [--top 10]
@@ -142,8 +142,8 @@ def fmt_hours(h):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--run", default="oss-scout-run")
-    ap.add_argument("--out", default="OSS_Issue_Scout.xlsx")
+    ap.add_argument("--run", default="good-first-pr-run")
+    ap.add_argument("--out", default="Good_First_PRs.xlsx")
     ap.add_argument("--today", default=dt.date.today().isoformat())
     ap.add_argument("--top", type=int, default=10, help="how many issues get claim drafts (marked in the sheet)")
     a = ap.parse_args()

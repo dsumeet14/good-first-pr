@@ -1,14 +1,14 @@
 ---
-name: oss-issue-scout
+name: good-first-pr
 description: Find about 10 open-source issues someone can realistically get merged, starting from a CV and/or GitHub username. Searches GitHub in parallel (good-first-issue / help-wanted in their languages, libraries they already depend on, GSoC/LFX orgs, issues where a maintainer said "PRs welcome"). Then it vets every repo (outside-contributor merge rate, maintainer reply time, AI policy, CLA/DCO, bots, setup cost) and every issue (claims, assignees, linked PRs, reporter offers, staleness, reproduction). Output is a ranked Excel workbook plus draft claim comments. Use when someone wants open-source contributions for their resume, GSoC / LFX / Outreachy, learning or a first PR. Also use for "what can I contribute to?" or for good first issues that are actually still available.
 ---
 
-# OSS Issue Scout
+# Good First PR
 
 Turns a CV or GitHub profile into a short, vetted list of open-source issues the person can actually land. Most "good first issues" are already claimed, have a PR open, sit in repos that never merge outside PRs, or are raced by bots within a day. This skill checks all of that against live GitHub data before recommending anything.
 
-**Deliverables** (in a run directory, default `oss-scout-run/`):
-- `OSS_Issue_Scout_<Name>.xlsx`: **How to Read**, **Ranked Issues**, **Repo Health** and **Skipped** (with reasons) tabs.
+**Deliverables** (in a run directory, default `good-first-pr-run/`):
+- `Good_First_PRs_<Name>.xlsx`: **How to Read**, **Ranked Issues**, **Repo Health** and **Skipped** (with reasons) tabs.
 - `claims/<owner>-<repo>-<issue>.md`: draft claim/plan comments for the user to edit and post **themselves**.
 - `deadlines.ics`: mentorship-program deadlines, when relevant.
 
@@ -70,7 +70,7 @@ Reviewers never comment, react or open anything.
 
 ### 5. Build the outputs
 ```bash
-python scripts/build_workbook.py --run <run> --out <run>/OSS_Issue_Scout_<Name>.xlsx --top 10
+python scripts/build_workbook.py --run <run> --out <run>/Good_First_PRs_<Name>.xlsx --top 10
 python scripts/draft_claims.py   --run <run> --top 10
 python scripts/export_ics.py     --programs <run>/programs.json --out <run>/deadlines.ics   # only if programs matter
 ```

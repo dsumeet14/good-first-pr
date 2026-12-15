@@ -58,7 +58,7 @@ def plan_lines(r, h):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--run", default="oss-scout-run")
+    ap.add_argument("--run", default="good-first-pr-run")
     ap.add_argument("--top", type=int, default=10)
     ap.add_argument("--out-dir")
     ap.add_argument("--today", default=dt.date.today().isoformat())

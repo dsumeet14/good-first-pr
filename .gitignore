@@ -1,5 +1,5 @@
 # Run outputs: your profile, live results and drafts stay out of git
-oss-scout-run/
+good-first-pr-run/
 *-run/
 claims/
 *.xlsx
@@ -10,3 +10,4 @@ claims/
 __pycache__/
 *.pyc
 .DS_Store
+!examples/claims/

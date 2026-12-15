@@ -1,4 +1,4 @@
-"""Small GitHub API client for oss-issue-scout. Standard library only.
+"""Small GitHub API client for good-first-pr. Standard library only.
 
 - Auth: GITHUB_TOKEN / GH_TOKEN env var, else `gh auth token`, else unauthenticated.
   The token is kept in memory, sent only to api.github.com, and never printed or written.
@@ -19,7 +19,7 @@ import urllib.parse
 import urllib.request
 
 API = "https://api.github.com"
-UA = "oss-issue-scout (read-only open-source issue finder)"
+UA = "good-first-pr (read-only open-source issue finder)"
 
 
 class RateLimited(Exception):

@@ -43,7 +43,7 @@ def event(uid, date, summary, desc, url, alarms):
     d = dt.date.fromisoformat(date)
     lines = [
         "BEGIN:VEVENT",
-        "UID:%s@oss-issue-scout" % uid,
+        "UID:%s@good-first-pr" % uid,
         "DTSTAMP:%s" % dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ"),
         "DTSTART;VALUE=DATE:%s" % d.strftime("%Y%m%d"),
         "DTEND;VALUE=DATE:%s" % (d + dt.timedelta(days=1)).strftime("%Y%m%d"),
@@ -69,7 +69,7 @@ def main():
     today = dt.date.fromisoformat(a.today)
     data = json.load(open(a.programs, encoding="utf-8"))
     only = {x.strip().lower() for x in a.only.split(",") if x.strip()}
-    cal = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//oss-issue-scout//program deadlines//EN", "CALSCALE:GREGORIAN",
+    cal = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//good-first-pr//program deadlines//EN", "CALSCALE:GREGORIAN",
            "METHOD:PUBLISH", "X-WR-CALNAME:Open-source program deadlines"]
     n, skipped = 0, []
     for p in data.get("programs", []):

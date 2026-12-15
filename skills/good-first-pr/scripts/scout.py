@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""oss-issue-scout: find open-source issues you can realistically get merged. Standard library only.
+"""good-first-pr: find open-source issues you can realistically get merged. Standard library only.
 
-Subcommands (all write into a run directory, default ./oss-scout-run):
+Subcommands (all write into a run directory, default ./good-first-pr-run):
   profile   --user LOGIN                 languages, dependencies and past merged PRs from public GitHub data
   discover  --source SOURCE              labels | repos | deps | welcome | programs | targets
   vet                                    repo health + issue checks + scores -> repos.json, vetted.json
@@ -1582,7 +1582,7 @@ def cmd_rate(a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--run", default="oss-scout-run", help="run directory (profile.json lives here)")
+    ap.add_argument("--run", default="good-first-pr-run", help="run directory (profile.json lives here)")
     ap.add_argument("--today", help="YYYY-MM-DD, for reproducible runs")
     ap.add_argument("--verbose", action="store_true")
     sub = ap.add_subparsers(dest="cmd", required=True)

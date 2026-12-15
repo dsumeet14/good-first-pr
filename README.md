@@ -1,4 +1,4 @@
-# 🔭 OSS Issue Scout
+# 🔭 Good First PR
 
 **Find open-source issues you can actually get merged.** Give Claude your CV or GitHub username and get back ~10 issues that are still unclaimed, in repos that really merge outside contributors' PRs, ranked in an Excel workbook with a draft claim comment for each.
 
@@ -29,10 +29,10 @@ This skill checks what you'd otherwise check by hand, against live GitHub data, 
 
 | Where | Command |
 |---|---|
-| **Claude Code** (plugin) | `/plugin marketplace add dsumeet14/oss-issue-scout` then `/plugin install oss-issue-scout@oss-issue-scout` |
-| **Any agent** ([skills CLI](https://github.com/vercel-labs/skills)) | `npx skills add dsumeet14/oss-issue-scout` |
-| **Codex** | `git clone https://github.com/dsumeet14/oss-issue-scout && cp -r oss-issue-scout/skills/oss-issue-scout ~/.agents/skills/` |
-| **claude.ai** | Download `oss-issue-scout.skill` from [Releases](https://github.com/dsumeet14/oss-issue-scout/releases) (or run `bash package.sh`) → *Settings → Capabilities → Skills → Upload* |
+| **Claude Code** (plugin) | `/plugin marketplace add dsumeet14/good-first-pr` then `/plugin install good-first-pr@good-first-pr` |
+| **Any agent** ([skills CLI](https://github.com/vercel-labs/skills)) | `npx skills add dsumeet14/good-first-pr` |
+| **Codex** | `git clone https://github.com/dsumeet14/good-first-pr && cp -r good-first-pr/skills/good-first-pr ~/.agents/skills/` |
+| **claude.ai** | Download `good-first-pr.skill` from [Releases](https://github.com/dsumeet14/good-first-pr/releases) (or run `bash package.sh`) → *Settings → Capabilities → Skills → Upload* |
 
 **Requirements:** Python 3.9+, `pip install openpyxl` (workbook only), and ideally the [GitHub CLI](https://cli.github.com/) logged in (`gh auth login`). The scripts only read with your token. Without `gh` it still works, unauthenticated and at a smaller scale (60 requests/hour).
 
@@ -44,7 +44,7 @@ Attach your CV (or give your GitHub username) and ask:
 
 Claude asks only what your CV doesn't answer (goal, AI use, hours, OS, disk budget…), then runs discovery and vetting and hands you:
 
-- `OSS_Issue_Scout_<You>.xlsx`: **How to Read · Ranked Issues · Repo Health · Skipped**
+- `Good_First_PRs_<You>.xlsx`: **How to Read · Ranked Issues · Repo Health · Skipped**
 - `claims/<owner>-<repo>-<issue>.md`: a draft claim comment, plan and pre-flight checklist per top issue. **You** post them.
 - `deadlines.ics`: GSoC / LFX deadlines, if you're aiming for a program.
 
@@ -109,16 +109,16 @@ Every tab has a frozen header and AutoFilter. Labels, effort, resume value and d
 | **Labels** | `Claim first` · `AI banned — write it yourself` · `AI disclosure required` · `CLA` · `Bot risk` · `Hot repo` · `Windows: use Docker/WSL` |
 | **Program Deadline** | `Passed` · `Due ≤7 days` · `Due ≤14 days` · `Due ≤30 days` · `Open` · `Rolling / no deadline` |
 
-Full scoring rules: [`references/vetting_rubric.md`](skills/oss-issue-scout/references/vetting_rubric.md).
+Full scoring rules: [`references/vetting_rubric.md`](skills/good-first-pr/references/vetting_rubric.md).
 
 ## Run the scripts on their own
 
 ```bash
-cd skills/oss-issue-scout/scripts
+cd skills/good-first-pr/scripts
 mkdir -p ../../../my-run && cp ../../../examples/profile_example.json ../../../my-run/profile.json   # edit it
 python scout.py --run ../../../my-run discover --source repos      # also: labels, deps, welcome, programs, targets
 python scout.py --run ../../../my-run vet
-python build_workbook.py --run ../../../my-run --out ../../../my-run/OSS_Issue_Scout.xlsx
+python build_workbook.py --run ../../../my-run --out ../../../my-run/Good_First_PRs.xlsx
 python draft_claims.py   --run ../../../my-run --top 10
 python export_ics.py     --programs ../references/programs.json --out ../../../my-run/deadlines.ics
 ```
@@ -128,9 +128,9 @@ python export_ics.py     --programs ../references/programs.json --out ../../../m
 ## Repository structure
 
 ```
-oss-issue-scout/
+good-first-pr/
 ├── .claude-plugin/               # Claude Code plugin + marketplace manifests
-├── skills/oss-issue-scout/       # ← the skill
+├── skills/good-first-pr/       # ← the skill
 │   ├── SKILL.md                  # workflow, scoring, guardrails
 │   ├── references/
 │   │   ├── intake_questions.md   # what to ask first (+ defaults)
@@ -149,7 +149,7 @@ oss-issue-scout/
 │       └── common.py             # labels, deadline vocabulary, score
 ├── examples/                     # fictional profile + workbook + claim drafts from the test run
 ├── docs/hero.png
-├── package.sh                    # builds oss-issue-scout.skill
+├── package.sh                    # builds good-first-pr.skill
 └── LICENSE
 ```
 

@@ -1,4 +1,4 @@
-"""Shared vocabulary and scoring for oss-issue-scout (standard library only)."""
+"""Shared vocabulary and scoring for good-first-pr (standard library only)."""
 import datetime as dt
 
 # Issue labels shown in the workbook, highest priority first (the cell fill follows the first one present).
