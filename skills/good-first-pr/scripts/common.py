@@ -76,4 +76,4 @@ def utf8_output():
 def mask_people(text):
     """Hide GitHub handles and email addresses, but keep scoped packages (@scope/name) and things like mAP@0.5."""
     text = re.sub(r"[\w.+-]+@[\w-]+(\.[\w-]+)*\.[A-Za-z]{2,}\b", "<email>", text)
-    return re.sub(r"(?<![\w/@.])@(?!someone\b)[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?![\w-]*/)(?![\w-])", "@someone", text)
+    return re.sub(r"(?<![\w@.])@(?!someone(?![\w-]))[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?![\w-]*/[\w-])(?![\w-])", "@someone", text)

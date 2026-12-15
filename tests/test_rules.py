@@ -85,7 +85,8 @@ class Comments(unittest.TestCase):
         from common import mask_people
         self.assertEqual(mask_people("Claimed by @jo-doe 3d ago, see #12"), "Claimed by @someone 3d ago, see #12")
         self.assertEqual(mask_people("mail jo@example.org"), "mail <email>")
-        for same in ("@graphile/simplify-inflection ignores it", "mAP@0.5 versus", "the flag `@aws-cdk/aws-s3:useBucketPolicy`"):
+        self.assertEqual(mask_people("ping @alice/@bob and @someone-else"), "ping @someone/@someone and @someone")
+        for same in ("@graphile/simplify-inflection ignores it", "node_modules/@types/node", "@someone asked", "mAP@0.5 versus", "the flag `@aws-cdk/aws-s3:useBucketPolicy`"):
             self.assertEqual(mask_people(same), same)
 
     def test_wrapped_quote(self):

@@ -146,6 +146,13 @@ def fmt_hours(h):
     return "%.0f d" % (h / 24)
 
 
+def set_text(cell, value):
+    """Issue titles and comments are untrusted text: never let one become an Excel formula."""
+    cell.value = value
+    if value.startswith("="):
+        cell.data_type = "s"
+
+
 def main():
     utf8_output()
     ap = argparse.ArgumentParser()
@@ -194,9 +201,8 @@ def main():
         for r in range(2, nrows + 2):
             for c in range(1, ncols + 1):
                 cell = ws.cell(row=r, column=c)
-                # Issue titles and comments are untrusted text: never let one become an Excel formula
-                if isinstance(cell.value, str) and cell.value.startswith("="):
-                    cell.data_type = "s"
+                if isinstance(cell.value, str):
+                    set_text(cell, mask_people(cell.value) if a.mask_people else cell.value)
                 if cell.hyperlink is not None and not safe_url(cell.hyperlink.target):
                     cell.hyperlink = None
                 if not cell.hyperlink:
@@ -380,13 +386,6 @@ def main():
     for r in range(2, len(rows) + 2):
         wh.cell(row=r, column=1).font = bold
     contains_rules(wh, "A2:A%d" % (len(rows) + 1), "A2", [(l, bg, fg) for (l, bg, fg) in LABELS])
-
-    if a.mask_people:
-        for sheet in wb.worksheets:
-            for row in sheet.iter_rows():
-                for c in row:
-                    if isinstance(c.value, str) and "@" in c.value:
-                        c.value = mask_people(c.value)
 
     wb.move_sheet("How to Read", offset=-3)
     wb.active = 1
