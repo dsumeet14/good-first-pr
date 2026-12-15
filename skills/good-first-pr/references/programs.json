@@ -1,5 +1,5 @@
 {
-  "_about": "Mentorship program windows. Checked 2026-12-15; dates move, so the skill re-checks the source pages at run time and writes an updated copy to <run>/programs.json. 'match' is matched against the program names scout.py attaches to orgs ('GSoC', 'LFX').",
+  "_about": "Mentorship program windows. Checked 2026-12-15; dates move. `scout.py discover --source programs` refreshes the GSoC dates from Google's public API and writes <run>/programs.json; re-check LFX and Outreachy on their pages. 'match' is matched against the program names scout.py attaches to orgs ('GSoC', 'LFX').",
   "checked": "2026-12-15",
   "programs": [
     {
@@ -8,17 +8,17 @@
       "opens": "2027-03-15",
       "deadline": "2027-03-30",
       "deadline_time_utc": "18:00",
-      "confidence": "reported by several guides; the official English timeline still showed 2026 on 2026-12-15",
-      "source": "https://summerofcode.withgoogle.com/programs/2027",
-      "note": "Talk to the org and land a small PR before the proposal window. Orgs are announced around late February / mid-March."
+      "confidence": "official (GSoC API and timeline page, read 2026-12-15)",
+      "source": "https://developers.google.com/open-source/gsoc/timeline",
+      "note": "Accepted orgs are announced on 2027-02-18. Talk to the org and land a small PR before proposals open."
     },
     {
       "name": "GSoC 2027 — organisation applications (for maintainers)",
       "match": "GSoC-org",
       "opens": "2027-01-18",
       "deadline": "2027-02-02",
-      "confidence": "reported, unconfirmed",
-      "source": "https://summerofcode.withgoogle.com/programs/2027",
+      "confidence": "official (GSoC API and timeline page, read 2026-12-15)",
+      "source": "https://developers.google.com/open-source/gsoc/timeline",
       "note": "Only relevant if you maintain a project. Contributors: watch which orgs apply."
     },
     {

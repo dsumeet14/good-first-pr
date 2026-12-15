@@ -454,6 +454,28 @@ def load_program_data(run):
     return jload(os.path.join(run, "programs.json")) or jload(os.path.join(REF, "programs.json"), {"programs": []})
 
 
+def refresh_gsoc_dates(gh, run):
+    """GSoC publishes its milestones as JSON: use the next program whose proposal deadline hasn't passed."""
+    data = load_program_data(run)
+    for y in (NOW.year, NOW.year + 1):
+        ms = (gh.get("https://summerofcode.withgoogle.com/api/program/%d/" % y) or {}).get("milestones") or []
+        dates = {m.get("name"): (m.get("datetime") or "")[:10] for m in ms}
+        if dates.get("proposal_deadline", "") < NOW.date().isoformat():
+            continue
+        for p in data.get("programs", []):
+            opens, closes = {"GSoC": ("contributor_proposals_open", "proposal_deadline"),
+                             "GSoC-org": ("org_application_start", "org_application_deadline")}.get(p.get("match"), (None, None))
+            if opens and dates.get(closes):
+                p.update({"name": re.sub(r"20\d\d", str(y), p["name"], count=1), "opens": dates.get(opens), "deadline": dates[closes],
+                          "confidence": "official (GSoC API, read %s)" % NOW.date().isoformat()})
+                if p["match"] == "GSoC" and dates.get("org_announce_public"):
+                    p["note"] = "Accepted orgs are announced on %s. Talk to the org and land a small PR before proposals open." % dates["org_announce_public"]
+        data["checked"] = NOW.date().isoformat()
+        jsave(os.path.join(run, "programs.json"), data)
+        return y
+    return None
+
+
 def fetch_program_orgs(gh, profile):
     """GitHub owners that took part in GSoC (latest year with data) or CNCF LFX Mentorship (recent terms)."""
     orgs = {}
@@ -572,6 +594,8 @@ def cmd_discover(a):
                 c["dep"] = True
             cands += got
     elif src == "programs":
+        y = refresh_gsoc_dates(gh, a.run)
+        notes.append("GSoC %d dates refreshed from the official API" % y if y else "GSoC dates not refreshed: check references/programs.md")
         orgs = fetch_program_orgs(gh, profile)
         jsave(os.path.join(a.run, "program_orgs.json"), orgs)
         matched = sorted([v for v in orgs.values() if v["match"] >= 2], key=lambda v: -v["match"])
