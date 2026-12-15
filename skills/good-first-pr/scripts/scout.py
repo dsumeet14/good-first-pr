@@ -1563,7 +1563,12 @@ def cmd_vet(a):
             return h, out
         except RateLimited as e:
             log("  rate limit hit on", repo, e)
-            return {"repo": repo, "error": str(e)}, []
+            why = "Not vetted (GitHub rate limit): run vet again later"
+        except Exception as e:  # one odd repo must not end the run
+            log("  could not vet", repo, "-", type(e).__name__, e)
+            why = "Not vetted (unexpected data from GitHub: %s)" % type(e).__name__
+        return {"repo": repo, "error": why}, [{"key": "%s#%s" % (repo, c["number"]), "repo": repo, "title": c.get("title"), "url": c.get("url"),
+                                               "skip_reason": why, "found_via": c.get("found_via")} for c in items]
 
     with cf.ThreadPoolExecutor(max_workers=a.workers) as ex:
         for i, (h, out) in enumerate(ex.map(do_repo, work), 1):

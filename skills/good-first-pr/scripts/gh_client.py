@@ -30,6 +30,15 @@ def log(*a):
     print(*a, file=sys.stderr, flush=True)
 
 
+def drop_null_nodes(x):
+    """GitHub returns null entries in lists it could only partly resolve (deleted users, partial timeouts)."""
+    if isinstance(x, list):
+        return [drop_null_nodes(v) for v in x if v is not None]
+    if isinstance(x, dict):
+        return {k: drop_null_nodes(v) for k, v in x.items()}
+    return x
+
+
 class GitHub:
     def __init__(self, cache_dir=None, token=None, max_age_hours=12, verbose=False):
         self.token = token or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or self._gh_token()
@@ -269,7 +278,7 @@ class GitHub:
         if use_cache:
             hit = self._cache_get(key)
             if hit is not None:
-                return hit.get("data")
+                return drop_null_nodes(hit.get("data"))
         for attempt in range(4):
             self.calls["graphql"] += 1
             res = self._request("POST", API + "/graphql", body={"query": query, "variables": variables})
@@ -280,11 +289,14 @@ class GitHub:
                 continue
             data = (res or {}).get("data")
             if errs and not data:
+                if attempt < 2 and "went wrong" in json.dumps(errs):  # transient server-side timeout
+                    time.sleep(3 * (attempt + 1))
+                    continue
                 log("  GraphQL error:", json.dumps(errs)[:300])
                 return None
             if use_cache:
                 self._cache_put(key, "graphql", data)
-            return data
+            return drop_null_nodes(data)
         return None
 
     def fetch_json(self, url):
