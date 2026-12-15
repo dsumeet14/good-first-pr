@@ -29,7 +29,7 @@ This skill checks what you'd otherwise check by hand, against live GitHub data, 
 
 | Where | Command |
 |---|---|
-| **Claude Code** (plugin) | `/plugin marketplace add dsumeet14/good-first-pr` then `/plugin install good-first-pr@good-first-pr` |
+| **Claude Code** (plugin) | `/plugin install good-first-pr --marketplace dsumeet14/good-first-pr` |
 | **Any agent** ([skills CLI](https://github.com/vercel-labs/skills)) | `npx skills add dsumeet14/good-first-pr` |
 | **Codex** | `git clone https://github.com/dsumeet14/good-first-pr && cp -r good-first-pr/skills/good-first-pr ~/.agents/skills/` |
 | **claude.ai** | Download `good-first-pr.skill` from [Releases](https://github.com/dsumeet14/good-first-pr/releases) (or run `bash package.sh`) → *Settings → Capabilities → Skills → Upload* |
