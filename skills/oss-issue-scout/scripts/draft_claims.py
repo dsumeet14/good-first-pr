@@ -12,6 +12,17 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
+
+NOT_A_CHECK = re.compile(r"(?i)(^_|release|publish|deploy|docs?\b|stale|label|triage|dependabot|renovate|codeql|scorecard|crowdin|bump|backport|"
+                         r"changelog|welcome|greet|lock|cla\b|notify|nightly|cron|preview|docker|image|sync|auto)")
+
+
+def ci_checks(h):
+    """Workflow files that look like the tests/lint a PR must pass."""
+    names = [w for w in h.get("workflows") or [] if not NOT_A_CHECK.search(w)]
+    first = [w for w in names if re.search(r"(?i)(test|lint|ci|check|build|unit|format|type|main|pr)", w)]
+    return ["`%s`" % w for w in first[:3]]
 
 
 def jload(p, default=None):
@@ -27,7 +38,8 @@ def plan_lines(r, h):
         hint = r["plan_hint"]
         return hint if isinstance(hint, list) else [x.strip() for x in str(hint).split("\n") if x.strip()]
     base = h.get("default_branch") or "the default branch"
-    checks = ", ".join((h.get("workflows") or [])[:4]) or "the repo's test command"
+    checks = ", ".join(ci_checks(h))
+    run = "Run the tests and linters%s before opening the PR." % (" that CI runs (%s)" % checks if checks else "")
     if r.get("is_docs"):
         return ["Find the page/section the issue points to and confirm the current text is wrong or missing.",
                 "Make the change in the same style as the surrounding docs.",
@@ -37,11 +49,11 @@ def plan_lines(r, h):
         return ["Reproduce on `%s` using the steps in the issue%s." % (base, "" if r.get("repro") == "Yes" else " (write a minimal repro first — the report has none)"),
                 "Find the cause and keep the fix small and focused.",
                 "Add a regression test that fails before the fix and passes after.",
-                "Run the checks CI runs (%s) before opening the PR." % checks]
+                run]
     return ["Confirm the expected behaviour/API with a maintainer in the issue before writing much code.",
             "Implement the smallest version that solves the issue.",
             "Add tests and docs for the new behaviour.",
-            "Run the checks CI runs (%s) before opening the PR." % checks]
+            run]
 
 
 def main():
@@ -64,7 +76,9 @@ def main():
         owner, name = r["repo"].split("/")
         path = os.path.join(out_dir, "%s-%s-%d.md" % (owner, name, r["number"]))
         pol = h.get("ai_policy", "None found")
-        own_words = pol in ("Own words", "Ban") or (pol == "Disclosure required" and "own words" in (h.get("ai_evidence") or "").lower())
+        rules = set(h.get("ai_rules") or []) | {pol}
+        own_words = bool(rules & {"Own words", "Ban"}) or "own words" in (h.get("ai_evidence") or "").lower()
+        disclose = uses_ai and "Disclosure required" in rules
         reasons = set(r.get("claim_reasons") or [])
         claims = sorted(r.get("claims") or [], key=lambda c: c["days_ago"])
         summary = (r.get("summary") or "").strip()
@@ -104,7 +118,7 @@ def main():
             lines.append("- [ ] Contributing guide says: \"%s\"" % h["claim_rule"])
         if pol == "Ban":
             lines.append("- [ ] **AI-written contributions are banned here** (%s). Write the code and the text yourself." % (h.get("ai_evidence") or "see repo docs"))
-        elif pol in ("Disclosure required", "Own words"):
+        elif rules & {"Disclosure required", "Own words"}:
             lines.append("- [ ] **AI policy:** %s — \"%s\". %s" % (
                 pol, (h.get("ai_evidence") or "")[:240],
                 "Disclose AI help in the PR exactly as the project asks, and write the PR description yourself." if uses_ai else "Write the PR text yourself."))
@@ -124,7 +138,10 @@ def main():
                       "- %s" % opener, "- What you understood the problem to be (one sentence).",
                       "- Your plan in 2–3 short steps (see below).", "- %s" % ask, ""]
         else:
-            lines += ["```markdown", opener, "", understanding, "", "Plan:", plan_txt, "", ask, "```", "",
+            comment = [opener, "", understanding, "", "Plan:", plan_txt, "", ask]
+            if disclose:
+                comment += ["", "_Disclosure: an AI assistant helped me find this issue and draft this comment._"]
+            lines += ["```markdown"] + comment + ["```", "",
                       "_Edit it so it sounds like you: drop anything you're not sure about, add what you found when reproducing._", ""]
         lines += ["## Your plan", "", plan_txt, "", "## Why this issue", "",
                   "- **Why it's landable:** %s" % (r.get("why") or "n/a"),

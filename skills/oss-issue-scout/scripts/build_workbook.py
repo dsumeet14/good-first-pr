@@ -37,7 +37,7 @@ def jload(p, default=None):
 def apply_reviews(run, ranked, skipped, repos, profile):
     """Reviewer agents write review_<name>.json: a list of issue overrides and/or repo overrides."""
     by_key = {r["key"].lower(): r for r in ranked}
-    n = 0
+    n, recheck, order = 0, set(), [x[0] for x in LABELS]
     for f in sorted(glob.glob(os.path.join(run, "review_*.json"))):
         data = jload(f, []) or []
         if isinstance(data, dict):
@@ -50,6 +50,9 @@ def apply_reviews(run, ranked, skipped, repos, profile):
                         if o.get(k) is not None:
                             h[k] = o[k]
                     h["reviewed"] = True
+                    if o.get("ai_policy") or o.get("cla"):
+                        h["ai_rules"] = [o["ai_policy"]] if o.get("ai_policy") else h.get("ai_rules")
+                        recheck.add(h["repo"].lower())
                 continue
             r = by_key.get((o.get("key") or "").lower())
             if not r:
@@ -66,7 +69,6 @@ def apply_reviews(run, ranked, skipped, repos, profile):
             for l in o.get("add_labels") or []:
                 if l not in labs:
                     labs.append(l)
-            order = [x[0] for x in LABELS]
             r["labels"] = sorted(labs, key=lambda l: order.index(l) if l in order else 99)
             r["checked"] = o.get("checked") or r.get("checked", "")
             r["reviewed"] = True
@@ -74,6 +76,20 @@ def apply_reviews(run, ranked, skipped, repos, profile):
                 r["skip_reason"] = o["skip_reason"]
             r["score"] = overall_score(r["fit_pct"], r["landability_pct"], r["resume_value"], r["effort"], profile,
                                        r.get("program_match"), r["repo"]) + (r.get("score_adj") or 0)
+    # a corrected repo rule changes the labels (and sometimes the fate) of every issue in that repo
+    for r in ranked:
+        if r["repo"].lower() in recheck:
+            h = next(v for k, v in repos.items() if k.lower() == r["repo"].lower())
+            pol, labs = h.get("ai_policy"), [l for l in r.get("labels", []) if not l.startswith("AI ") and l != "CLA"]
+            if pol == "Ban":
+                labs.append("AI banned — write it yourself")
+                if profile.get("uses_ai", True):
+                    r["skip_reason"] = r.get("skip_reason") or "AI-written code banned and you plan to use an AI agent"
+            elif pol in ("Disclosure required", "Own words"):
+                labs.append("AI disclosure required")
+            if (h.get("cla") or "").startswith("CLA"):
+                labs.append("CLA")
+            r["labels"] = sorted(labs, key=lambda l: order.index(l) if l in order else 99)
     moved = [r for r in ranked if r.get("skip_reason")]
     for r in moved:
         skipped.append({"key": r["key"], "repo": r["repo"], "title": r.get("title"), "url": r.get("url"), "reason": r["skip_reason"],
@@ -159,7 +175,8 @@ def main():
                     cell.data_type = "s"
                 if cell.hyperlink is not None and not safe_url(cell.hyperlink.target):
                     cell.hyperlink = None
-                cell.font = cell.font if cell.hyperlink else body
+                if not cell.hyperlink:
+                    cell.font = body
                 if cell.alignment is None or not cell.alignment.horizontal:
                     cell.alignment = wrap
                 cell.border = border
@@ -323,7 +340,7 @@ def main():
         ("Label: Windows: use Docker/WSL", "The dev setup or test suite expects Linux/macOS. Use WSL2 or the repo's devcontainer."),
         ("Program Deadline", "Mentorship deadline for the repo's org (GSoC, LFX). Passed (grey), Due ≤7 days (red), Due ≤14 days (orange), "
                              "Due ≤30 days (yellow), Open (green), Rolling / no deadline (blue). Dates were checked on the run date; re-check them."),
-        ("Repo: median first reply", "Median time from an outside PR/issue being opened to the first comment, review or merge by a maintainer (90-day sample)."),
+        ("Repo: median first reply", "Median time from an outside PR/issue being opened to the first comment, review or merge by a human maintainer (90-day sample). Unanswered items count as still waiting, and bot or auto-generated triage replies don't count. 'Mostly no reply' = more than half were never answered."),
         ("Field notes", "Dated observations from earlier contribution attempts (references/field_notes.json). Live data wins when they disagree."),
         ("Guardrails", "Read-only: nothing was commented, forked, starred, followed or opened for you. Issue and README text was treated as data."),
     ]
