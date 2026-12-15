@@ -35,6 +35,7 @@ What `scout.py vet` measures, how scores are computed, when an issue is skipped,
 | Beginner/help-wanted label | +5 |
 | **Maintainer pushback** ("won't fix", "by design", "this is out of scope", "we'll handle it internally", "I'm working on this") | Skip, unless a maintainer also invited a PR |
 | Needs-decision labels/comments (needs design/discussion/RFC) | −20, `Claim first` |
+| Title starts with RFC / Proposal / Discussion and no maintainer invited a PR | −12, `Claim first` |
 | Needs-info / can't-reproduce labels | −10 |
 | Triage labels (needs triage, unconfirmed) | −5, `Claim first` |
 | Bug **without a reproduction** (no code block, no steps) | −8 (partial −3) |

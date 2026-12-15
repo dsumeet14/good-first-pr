@@ -233,7 +233,9 @@ GATE_RX = re.compile(r"(?i)(accepts? pull requests only for|only (accepts?|revie
 STALE_RX = re.compile(r"(?i)(\bstale\b|(no|any|lack of|without) (recent )?activity|inactiv)")
 NOT_CODE_RX = re.compile(r"(?i)(^\W*(video|blog|blogs|article|articles|podcast|poll|survey|roadmap|announcement|hackathon|show and tell|office hours)\b|"
                          r"\blooking for (blogs?|articles?|maintainers|contributors|translators|sponsors)\b|\bwho('s| is) using\b|\bshare your\b|"
+                         r"\badd your (company|organi[sz]ation|project|team)\b|\b(request for|looking for|seeking) feedback\b|\busing \S+ in production\?|"
                          r"\bintroduce yourself\b|\bagents,? unite\b|\b(umbrella|tracking|meta) issue\b|\[(meta|tracking|umbrella)\]|\bgood first issues?\b)")
+PROPOSAL_RX = re.compile(r"(?i)^\W*(\[?(rfc|proposal|discussion|idea|question|design)\b)")
 GATE_LABEL_RX = re.compile(r"(?i)\bissues?\b[^.\n]{0,60}(?:marked with the|marked|labell?ed|with the label|has the|have the|with the|carry the)\s+[`'\"*]+([^`'\"*\n]{3,40})[`'\"*]+")
 GATE_ASSIGN_RX = re.compile(r"(?i)(not assigned to|must be assigned|be assigned to (the|this|that|an?)|assigned to you)")
 GATE_TEMPLATE_RX = re.compile(r"(?i)(template|description (is|was) (empty|missing)|checklist|title (doesn'?t|does not|must)|conventional commit)")
@@ -1300,6 +1302,10 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
         if h.get("fresh_issue_pr24_pct") is not None:
             neg.append("%d%% of new issues here get a PR within 24h" % h["fresh_issue_pr24_pct"])
     soft = [l for l in labels if SOFT_BLOCK_LABEL.search(l)]
+    if not soft and not blockers and PROPOSAL_RX.search(title) and not (welcome and not welcome["auto"]):
+        land -= 12
+        neg.append("Proposal or discussion thread: get a maintainer's go-ahead before coding")
+        claim_first.append("decision")
     if soft or blockers:
         land -= 20
         neg.append("Needs a decision first: " + (", ".join("'%s'" % l for l in soft) if soft else blockers[-1]))

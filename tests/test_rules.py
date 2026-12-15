@@ -93,10 +93,16 @@ class RepoRules(unittest.TestCase):
         self.assertTrue(scout.STALE_RX.search("This pull request is now stale and will be closed automatically."))
 
     def test_not_code(self):
-        for t in ("Looking for blogs and articles you've written", "Video covering good first issues", "Autonomous Agents, Unite!", "[Tracking] v3 release"):
+        for t in ("Looking for blogs and articles you've written", "Video covering good first issues", "Autonomous Agents, Unite!", "Using Acme in production? Add your organization to ADOPTERS.md",
+                  "Request for Feedback: dropping 32-bit ARM", "[Tracking] v3 release"):
             self.assertTrue(scout.NOT_CODE_RX.search(t), t)
         for t in ("Video player freezes on seek"[6:], "Fix crash when sharing a blog post", "Add tracking of retries"):
             self.assertFalse(scout.NOT_CODE_RX.search(t), t)
+
+    def test_proposals_need_a_go_ahead(self):
+        for t in ("[RFC]: Add a new model", "[DISCUSSION] memory usage", "Proposal: plugin starter"):
+            self.assertTrue(scout.PROPOSAL_RX.search(t), t)
+        self.assertFalse(scout.PROPOSAL_RX.search("[Bug]: proposal form crashes"))
 
 
 class AgentBots(unittest.TestCase):
