@@ -93,6 +93,11 @@ def claim_path(r):
     return "claims/%s-%s-%d.md" % (owner, name, r["number"])
 
 
+def reply_time(h):
+    """Median wait for a human maintainer; unanswered items count as still waiting."""
+    return "Mostly no reply" if h.get("ttfr_unanswered") else fmt_hours(h.get("ttfr_median_h"))
+
+
 def fmt_hours(h):
     if h is None:
         return "n/a"
@@ -198,7 +203,7 @@ def main():
                claim_path(r) if i <= a.top else "", r.get("age_days"), r.get("last_activity_days"), r.get("comments"), r.get("repro"),
                linked or "none", r.get("program") or "", deadline_label(dl.get("deadline"), today),
                dl.get("deadline") or "", ("%d%% (%d/%d)" % (round(mr * 100), h["merged"], h["merged"] + h["closed_unmerged"])) if mr is not None else "n/a",
-               fmt_hours(h.get("ttfr_median_h")), h.get("ai_policy", ""), h.get("cla", ""), h.get("default_branch", ""),
+               reply_time(h), h.get("ai_policy", ""), h.get("cla", ""), h.get("default_branch", ""),
                "%s · %s · ~%s GB" % (h.get("setup_cost", "?"), ", ".join(h.get("toolchain", [])) or "?", h.get("disk_estimate_gb", "?")),
                r.get("fit_detail", ""), r.get("checked", ""), "; ".join(r.get("found_via", []))[:300], r.get("url")]
         ws.append(row)
@@ -242,7 +247,7 @@ def main():
         fn = "; ".join("%s (%s): %s" % (x["kind"], x["observed"], x["note"]) for x in h.get("field_notes", []))
         wr.append([h["repo"], h.get("stars"), h.get("language"), h.get("accepts_outside"), h.get("accepts_evidence"), h.get("outside_prs"),
                    h.get("merged"), h.get("closed_unmerged"), h.get("open"), round(mr * 100) if mr is not None else "n/a",
-                   fmt_hours(h.get("ttfr_median_h")), ("%d%%" % h["answered_7d_pct"]) if h.get("answered_7d_pct") is not None else "n/a",
+                   reply_time(h), ("%d%%" % h["answered_7d_pct"]) if h.get("answered_7d_pct") is not None else "n/a",
                    ("%d%%" % h["fresh_issue_pr24_pct"]) if h.get("fresh_issue_pr24_pct") is not None else "n/a",
                    h.get("agent_bot_prs"), "Yes" if h.get("bot_risk") else "No", "Yes" if h.get("hot") else "No", h.get("ai_policy"),
                    h.get("ai_evidence"), h.get("cla"), h.get("claim_rule"),
@@ -257,7 +262,7 @@ def main():
     nh = len(hrows)
     finish(wr, len(RC), nh, height=80)
     lh = max(nh + 1, 2)
-    equals_rules(wr, "D2:D%d" % lh, [("Yes", "C6EFCE", "006100"), ("No", "FFC7CE", "9C0006"), ("Vouch needed", "F8CBAD", "843C0C"), ("Gated", "F8CBAD", "843C0C"), ("Unclear", "EDEDED", "404040")])
+    equals_rules(wr, "D2:D%d" % lh, [("Yes", "C6EFCE", "006100"), ("No", "FFC7CE", "9C0006"), ("Vouch needed", "F8CBAD", "843C0C"), ("Gated", "F8CBAD", "843C0C"), ("Rarely", "FFC7CE", "9C0006"), ("Unclear", "EDEDED", "404040")])
     scale(wr, "J2:J%d" % lh, 20, 50, 80)
     equals_rules(wr, "O2:P%d" % lh, [("Yes", "F8CBAD", "843C0C")])
     contains_rules(wr, "Q2:Q%d" % lh, "Q2", [("Ban", "FFC7CE", "9C0006"), ("Disclosure", "E4DFEC", "3F3151"), ("Own words", "E4DFEC", "3F3151"),

@@ -134,11 +134,17 @@ AI_TERM = re.compile(r"(?i)\b(ai|a\.i\.|llms?|large language models?|chat ?gpt|c
                      r"coding (agents?|assistants?)|vibe[- ]cod\w*)\b")
 AI_BAN = re.compile(r"(?i)(\b(not|never) (be )?(accepted|allowed|permitted|welcome|merged)|\bdo(es)? not accept|\bdon'?t accept|"
                     r"\bwon'?t (be )?(accept|merg)\w*|\bwill (be )?(closed|rejected)|\bprohibit\w*|\bforbid\w*|\bbann?ed\b|\brefuse|"
-                    r"\bmust not (use|be|contain|include)|\bno (ai|llm)[- ](generated|written|assisted)|\bnot (use|using) (ai|llms?))")
+                    r"\bmust not (use|be|contain|include)|\bno (ai|llm)[- ](generated|written|assisted)|\bnot (use|using) (ai|llms?)|"
+                    r"\b(ask|asking|request|require) (you |that you |contributors )?(not to|do not|don'?t) (open|submit|send|use|post|create))")
+AI_ALLOW = re.compile(r"(?i)(\b(may|can|are (free|welcome) to) use (ai|llms?|coding agents?|these tools|such tools)|\b(we )?welcome (ai|llm)[- ]assisted|"
+                      r"\bai[- ]assisted (contributions?|prs?|pull requests?|code) (are|is) (welcome|allowed|accepted|fine|ok\w*)|\bai[- ]assisted or not\b|"
+                      r"\buse of (ai|llms?)( tools?)? is (allowed|permitted|fine|ok\w*|welcome)|\bincluding those who use ai)")
+AI_TEXT_ONLY = re.compile(r"(?i)(translat|proofread|grammar|spell)")
 AI_QUALIFIED = re.compile(r"(?i)(low[- ]quality|low[- ]effort|unreviewed|without (review|understanding|disclos|testing|human)|"
                           r"undisclosed|spam|slop|blindly|\bmass\b|fully|purely|entirely|wholly|unedited|copy[- ]paste|not (understand|reviewed))")
 AI_DISCLOSE = re.compile(r"(?i)(disclos\w*|\b(must|should|please) (clearly )?(be )?(mention|state|indicate|note|declare|say|tell|flag|label|mark)|"
-                         r"\bdeclare\b|\btransparen\w*|\btick\b|check the box|let us know|\bmark(ed)? (it|your pr|as)|\bassisted-by\b|\bco-authored-by\b.{0,40}\bai\b)")
+                         r"\bdeclare\b|\btransparen\w*|\battribution\b|\bcredit\b.{0,30}\btools?\b|\bdid you use (any )?(ai|an? llm)|\b(how|where|whether) (and how )?(you |i )?(have )?used? (ai|llms?)\b|"
+                         r"\bdegree,? if any|\bwhich (ai )?(model|tool)s?\b.{0,30}\bused\b|\btick\b|check the box|let us know|\bmark(ed)? (it|your pr|as)|\bassisted-by\b|\bco-authored-by\b.{0,40}\bai\b)")
 AI_OWN_WORDS = re.compile(r"(?i)(own words|written by (you|a human|yourself|hand)|write (it|them|this|the (pr|description|text)) yourself|"
                           r"not (be )?(written|generated) by (an? )?(ai|llm|chat ?gpt|tool)|human[- ]written|in your words)")
 
@@ -161,6 +167,7 @@ CLAIM_RX = re.compile(r"(?im)(^\s*/(assign|take|claim)\b|\b(can|could|may) i (pl
                       r"\bi('ll| will| can) (take|work on|pick up|fix|handle|tackle|attempt) (this|it|that)\b|\bassign (this |it )?(issue )?(to )?me\b|"
                       r"\bplease assign\b|\bi('m| am) (currently |now |already )?(working on|looking into|taking|on) (this|it|a fix|a pr)\b|"
                       r"\bworking on (a )?(fix|pr|patch)\b|\bi('ve| have) (opened|submitted|raised|created|sent|made) (a |the )?(pr|pull request)\b|"
+                      r"\bbefore (opening|submitting|raising) (a |an |the |my )?(upstream )?(pr|pull request)\b|\b(on|in) my fork\b|"
                       r"\b(pr|pull request|fix) (is )?(incoming|on the way|coming soon)\b|\bi('d| would) like to be assigned\b)")
 NO_ASSIGN_RX = re.compile(r"(?i)(no need to ask|don'?t need to ask|we don'?t (usually )?assign|we do not assign|just (open|submit|send) (a )?(pr|pull request)|"
                           r"first (pr|pull request) (wins|gets merged)|no need to be assigned)")
@@ -175,6 +182,8 @@ BLOCK_RX = re.compile(r"(?i)(\bwon'?t fix\b|\bnot planned\b|\bworking as intende
                       r"\bout of scope\b|\bneeds? (more )?(discussion|design|decision|rfc|proposal)\b|\bblocked (on|by)\b|\bon hold\b|"
                       r"\bplease (don'?t|do not) (open|submit|work)\b|\bwe('ll| will) (handle|fix|take care of) (this|it) (internally|ourselves)\b|"
                       r"\b(i'?m|i am|we'?re|we are) (already )?(working on|fixing) (this|it)\b)")
+HARD_BLOCK_RX = re.compile(r"(?i)(won'?t fix|not planned|by design|working as intended|not a bug|(this|it|that|which|issue|request)( is|'s| would be| seems| feels) (a bit |currently |probably )?out of scope|"
+                           r"(don'?t|do not) (open|submit|work)|internally|ourselves|not (going|planning) to|(working on|fixing) (this|it))")
 OFFER_RX = re.compile(r"(?i)(\[x\][^\n]{0,100}(willing|happy|able|like|want|interested|submit|contribut|\bpr\b|pull request|fix)|"
                       r"\b(i('m| am)?|i'?d|i would|i'?ll|i will|happy|willing|glad|able)\b[^.\n]{0,40}\b(submit|open|send|make|create|contribute|raise|put up|work on)\b"
                       r"[^.\n]{0,25}\b(a |the |my )?(pr|pull request|fix|patch)\b|\bi can (work on|fix|take|submit) (this|it|a pr|a fix)\b)")
@@ -204,6 +213,13 @@ DEP_BOT = re.compile(r"(?i)^(dependabot|renovate|github-actions|pre-commit-ci|me
                      r"release-please|semantic-release|codecov|imgbot|snyk|greenkeeper|stale|google-cla|cla|sync|backport|lingui|crowdin|"
                      r"weblate|transifex|pull|auto-?merge|update|bump|version|publish|deps|depfu|pyup|whitesource|mend|socket|"
                      r"netlify|vercel|copybara|graphite|gitstream|linear|height|sourcery|codeflash)")
+BOT_LOGIN_RX = re.compile(r"(?i)(\[bot\]$|[-_]bot\d*$|^bot[-_]|[-_]bot[-_]|automation$|[-_](ci|cd|robot|tester|crowdin|renovate|releases?)$|^(k8s-ci-robot|"
+                          r"sqla-tester|patchback|mergify|codecov-commenter|googlebot|bors|homu|miss-islington|bedevere-bot)$)")
+AUTO_TEXT_RX = re.compile(r"(?i)(generated (automatically|by (ai|an? (ai|llm|bot)|claude|copilot|gemini))|\b(is|was|are) (ai|auto(matically)?)[- ]generated|"
+                          r"automated (triage|response|message|comment|review)|triage automation|this is an automated|i am a bot|i'm a bot)")
+# accounts that open fix PRs on fresh issues by themselves, i.e. the ones that beat a human to it
+AGENT_BOT_RX = re.compile(r"(?i)(copilot|swe-agent|devin|sweep|jules|openhands|codegen|cursor|claude|codex|factory-droid|seer|autofix|amazon-q|"
+                          r"gemini-code|ellipsis|tembo|blocksorg|charlie|-agent$|^agent-)")
 CLA_BOT = re.compile(r"(?i)^(cla[-_]?(bot|assistant|checker|check)|claassistant|cla-checker-service|easycla|linux-foundation-easycla|"
                      r"google-cla|googlebot|salesforce-cla|microsoft-cla|cla_assistant|cncf-cla|k8s-ci-robot)")
 NOT_AI_SUBJECT = re.compile(r"(?i)(\b(users?|accounts?|people|members?|individuals?) (who|that) .{0,120}\b(will be|are|get) (banned|blocked)|whether or not)")
@@ -214,11 +230,10 @@ GATE_RX = re.compile(r"(?i)(accepts? pull requests only for|only (accepts?|revie
                      r"(closing|close) (it|this( pull request| pr)?) automatically|automatically clos\w+|auto-?clos\w+ (this|pull requests|prs)|"
                      r"isn'?t authori[sz]ed|not authori[sz]ed yet|must (reference|link|be linked to) an? (approved|accepted|triaged|existing) issue|"
                      r"pull requests (from|by) (first-time|new|outside|external) contributors (are|will be) (closed|auto))")
-GATE_LABEL_RX = re.compile(r"(?i)(?:marked with the|labell?ed|the label|label)\s+[`'\"*]+([^`'\"*\n]{3,40})[`'\"*]+|[`'\"*]{1,2}([^`'\"*\n]{3,40})[`'\"*]{1,2}\s+label")
-
-
-def ai_term_rx():
-    return AI_TERM
+GATE_LABEL_RX = re.compile(r"(?i)\bissues?\b[^.\n]{0,60}(?:marked with the|marked|labell?ed|with the label|has the|have the|with the|carry the)\s+[`'\"*]+([^`'\"*\n]{3,40})[`'\"*]+")
+GATE_ASSIGN_RX = re.compile(r"(?i)(not assigned to|must be assigned|be assigned to (the|this|that|an?)|assigned to you)")
+GATE_TEMPLATE_RX = re.compile(r"(?i)(template|description (is|was) (empty|missing)|checklist|title (doesn'?t|does not|must)|conventional commit)")
+GATE_ISSUE_RX = re.compile(r"(?i)(pull requests only for|approved|accepted|triaged|linked issue|link(ed)? to an|existing issue|missing.{0,20}issue|reference an)")
 
 
 def sentences(text):
@@ -227,19 +242,31 @@ def sentences(text):
     return [re.sub(r"\s+", " ", p).strip() for p in parts if p and p.strip()]
 
 
-def classify_ai_policy(docs):
-    """docs: list of (source_name, text). Returns (policy, evidence, source)."""
-    found = {}
+def classify_ai_policy(docs, repo=""):
+    """docs: list of (source_name, text). Returns (policy, evidence, source, [every rule found])."""
+    # a repo called gemini-cli says "gemini" in every sentence: drop the repo's own name before matching
+    own = [w for w in re.split(r"[^a-z0-9]+", repo.lower()) if len(w) > 2 and AI_TERM.search(w)]
+    own_rx = re.compile(r"(?i)\b(%s)([- ](cli|code|api|sdk))?\b" % "|".join(map(re.escape, own))) if own else None
+    found, allow = {}, None
     for src, text in docs:
         if not text:
             continue
-        for s in sentences(text):
-            if len(s) > 700 or not AI_TERM.search(s) or NOT_AI_SUBJECT.search(s):
+        if src.startswith("pr_template"):
+            text = re.sub(r"<!--|-->", "\n\n", text)  # templates put their AI question inside a comment
+        sents = sentences(text)
+        for i, s in enumerate(sents):
+            probe = own_rx.sub(" ", s) if own_rx else s
+            if len(s) > 700 or not AI_TERM.search(probe) or NOT_AI_SUBJECT.search(s):
                 continue
+            if s.startswith("#") or len(s) < 30:  # a heading on its own is poor evidence: quote what follows too
+                s = " ".join([s] + sents[i + 1:i + 3])[:400]
+                probe = own_rx.sub(" ", s) if own_rx else s
+            if AI_ALLOW.search(s) and not AI_TEXT_ONLY.search(s):
+                allow = allow or (s, src)
             if AI_OWN_WORDS.search(s):
                 found.setdefault("Own words", (s, src))
-            if AI_BAN.search(s):
-                if AI_DISCLOSE.search(s) and re.search(r"(?i)(undisclosed|without disclos|not disclos|fail\w* to disclos)", s):
+            if AI_BAN.search(probe):
+                if re.search(r"(?i)(undisclosed|without disclos|not disclos|fail\w* to disclos)", s):
                     found.setdefault("Disclosure required", (s, src))
                 elif AI_QUALIFIED.search(s):
                     found.setdefault("Strict on low-effort AI", (s, src))
@@ -247,11 +274,15 @@ def classify_ai_policy(docs):
                     found.setdefault("Ban", (s, src))
             elif AI_DISCLOSE.search(s):
                 found.setdefault("Disclosure required", (s, src))
+    if "Ban" in found and allow:  # "you may use AI tools ... AI-authored PRs are not accepted": assisted is fine, generated is not
+        found.setdefault("Strict on low-effort AI", found.pop("Ban"))
     for pol in ("Ban", "Own words", "Disclosure required", "Strict on low-effort AI"):
         if pol in found:
             s, src = found[pol]
-            return pol, s[:300], src
-    return "None found", "", ""
+            return pol, s[:300], src, sorted(found)
+    if allow:
+        return "AI-friendly", allow[0][:300], allow[1], []
+    return "None found", "", "", []
 
 
 def strip_template_noise(text):
@@ -489,16 +520,23 @@ def cmd_discover(a):
                 for it in gh.search_issues(q, sort="updated", per_page=50, max_pages=1):
                     cands.append(cand_from_search_item(it, "'PRs welcome'-style comment · %s" % lang))
     elif src == "repos":
-        seen = set()
+        seen, floor = [], max(profile["min_stars"], 300)
+        qs = []
         for lang in langs[:3]:
-            for qual, sort in (("good-first-issues:>=3", "stars"), ("help-wanted-issues:>=3", "updated")):
-                q = "%s stars:>=%d %s pushed:>=%s archived:false" % (qlang(lang), max(profile["min_stars"], 500), qual, day(30))
-                queries.append(q + " sort:" + sort)
-                for r in gh.search_repos(q, sort=sort, per_page=a.per_query, max_pages=1):
-                    if r["full_name"] in seen:
-                        continue
-                    seen.add(r["full_name"])
-        for repo in list(seen)[: a.max_repos]:
+            qs += [("%s stars:>=%d good-first-issues:>=3" % (qlang(lang), floor), "stars"),
+                   ("%s stars:%d..8000 good-first-issues:>=2" % (qlang(lang), floor), "updated"),
+                   ("%s stars:>=%d help-wanted-issues:>=3" % (qlang(lang), floor), "updated")]
+        # the user's frameworks as GitHub topics: far better fit than language alone
+        topics = [re.sub(r"[^a-z0-9-]", "", k.lower().replace(" ", "-")) for k in profile.get("topics") or profile["keywords"][:8]]
+        qs = [("topic:%s stars:>=%d good-first-issues:>=1" % (t, floor), "updated") for t in dict.fromkeys(topics) if t] + qs
+        for q, sort in qs:
+            q += " pushed:>=%s archived:false" % day(30)
+            queries.append(q + " sort:" + sort)
+            for r in gh.search_repos(q, sort=sort, per_page=a.per_query, max_pages=1):
+                if r["full_name"] not in seen:
+                    seen.append(r["full_name"])
+        notes.append("%d repos found, issues listed for %d" % (len(seen), min(len(seen), a.max_repos)))
+        for repo in seen[: a.max_repos]:
             got, picked = list_labeled_issues(gh, repo, per_label=15)
             cands += got
     elif src == "deps":
@@ -525,8 +563,8 @@ def cmd_discover(a):
         orgs = fetch_program_orgs(gh, profile)
         jsave(os.path.join(a.run, "program_orgs.json"), orgs)
         matched = sorted([v for v in orgs.values() if v["match"] >= 2], key=lambda v: -v["match"])
-        notes.append("%d program orgs found, %d match your stack; searching the top %d" % (len(orgs), len(matched), min(len(matched), a.max_repos)))
-        for o in matched[: a.max_repos]:
+        notes.append("%d program orgs found, %d match your stack; searching the top %d" % (len(orgs), len(matched), min(len(matched), a.max_repos, 25)))
+        for o in matched[: min(a.max_repos, 25)]:
             q = 'org:%s is:issue is:open no:assignee -linked:pr archived:false label:"good first issue" updated:>=%s' % (o["owner"], day(120))
             queries.append(q)
             for it in gh.search_issues(q, sort="updated", per_page=20, max_pages=1):
@@ -584,7 +622,7 @@ query($q:String!) {
       ... on Issue {
         number createdAt closedAt state authorAssociation
         author { login __typename }
-        comments(first: 8) { nodes { author { login __typename } authorAssociation createdAt } }
+        comments(first: 8) { nodes { author { login __typename } authorAssociation createdAt body } }
         timelineItems(first: 6, itemTypes: [CROSS_REFERENCED_EVENT, CONNECTED_EVENT]) {
           nodes {
             __typename
@@ -599,9 +637,15 @@ query($q:String!) {
 
 
 def is_bot(author):
+    """True for GitHub Apps and for the ordinary user accounts projects run their automation from."""
     if not author:
         return True  # ghost
-    return author.get("__typename") == "Bot" or (author.get("login") or "").endswith("[bot]")
+    return author.get("__typename") == "Bot" or bool(BOT_LOGIN_RX.search(author.get("login") or ""))
+
+
+def is_auto_text(body):
+    """Triage bots often post from a maintainer's account: such a comment is not a human reply."""
+    return bool(AUTO_TEXT_RX.search(body or ""))
 
 
 def bot_name(author):
@@ -612,7 +656,7 @@ def first_insider(node, created):
     ts_list = []
     for conn in ("comments", "reviews"):
         for c in ((node.get(conn) or {}).get("nodes") or []):
-            if c.get("authorAssociation") in INSIDER and not is_bot(c.get("author")) and \
+            if c.get("authorAssociation") in INSIDER and not is_bot(c.get("author")) and not is_auto_text(c.get("body")) and \
                     (c.get("author") or {}).get("login") != (node.get("author") or {}).get("login"):
                 t = ts(c.get("createdAt"))
                 if t:
@@ -746,7 +790,7 @@ def repo_health(gh, full, profile, field_notes):
         total_prs = len(prs)
     outside = [p for p in prs if p.get("authorAssociation") not in INSIDER and not is_bot(p.get("author"))]
     bots = [p for p in prs if is_bot(p.get("author"))]
-    agent_bots = [p for p in bots if not DEP_BOT.search(bot_name(p.get("author")))]
+    agent_bots = [p for p in bots if AGENT_BOT_RX.search(bot_name(p.get("author")))]
 
     def staff_comments(p):
         for conn in ("comments", "lastComments"):
@@ -772,58 +816,67 @@ def repo_health(gh, full, profile, field_notes):
                 closed_un.append(p)
     open_ = [p for p in outside if p.get("state") == "OPEN"]
     decided = len(merged) + len(closed_un)
-    gate_rule, gate_label = "", ""
+    gate_rule, gate_label, gate_kind = "", "", ""
     if len(gated) >= 2:
-        q = gate_quotes[0]
-        gate_rule = sentence_around(re.sub(r"<!--.*?-->", " ", q, flags=re.S), GATE_RX.search(re.sub(r"<!--.*?-->", " ", q, flags=re.S)), 240)
+        q = re.sub(r"<!--.*?-->", " ", gate_quotes[0], flags=re.S)
+        gate_rule = sentence_around(q, GATE_RX.search(q) or re.search(r"\S", q), 240)
+        gate_kind = "assign" if GATE_ASSIGN_RX.search(q) else "template" if GATE_TEMPLATE_RX.search(gate_rule) else \
+            "issue" if GATE_ISSUE_RX.search(q) else "other"
         lm = GATE_LABEL_RX.search(q)
-        gate_label = ((lm.group(1) or lm.group(2)) if lm else "").strip()
+        gate_label = (lm.group(1) if lm else "").strip()
+        # a one-off rule ("no new packages") that hits a few PRs is not a gate on ordinary fixes
+        if gate_kind == "other" and len(gated) < 0.25 * max(1, len(outside)):
+            gate_rule, gate_label = "", ""
     h.update({
         "prs_sampled": len(prs), "prs_total_90d": total_prs, "outside_prs": len(outside), "merged": len(merged), "closed_unmerged": len(closed_un),
-        "merged_elsewhere": elsewhere, "auto_closed_by_gate": len(gated), "gate_rule": gate_rule, "gate_label": gate_label,
+        "merged_elsewhere": elsewhere, "auto_closed_by_gate": len(gated), "gate_rule": gate_rule, "gate_label": gate_label, "gate_kind": gate_kind if gate_rule else "",
         "open": len(open_), "merge_rate": round(len(merged) / decided, 2) if decided >= 3 else None,
         "insider_prs": len([p for p in prs if p.get("authorAssociation") in INSIDER and not is_bot(p.get("author"))]),
         "bot_prs": len(bots), "agent_bot_prs": len(agent_bots),
         "bot_names": sorted({bot_name(p.get("author")) for p in agent_bots})[:6],
     })
     # ---------- time to first maintainer response (outside PRs + outside issues)
-    waits, answered7, eligible7 = [], 0, 0
+    # an item nobody answered counts as "still waiting", otherwise the median only describes the lucky ones
+    waits, answered, answered7 = [], 0, 0
     for n in outside + [i for i in issues if i.get("authorAssociation") not in INSIDER and not is_bot(i.get("author"))]:
         created = ts(n.get("createdAt"))
-        if not created:
+        if not created or days_ago(created) < 7:
             continue
         w = first_insider(n, created)
+        waits.append(w if w is not None and w >= 0 else math.inf)
         if w is not None and w >= 0:
-            waits.append(w)
-        if days_ago(created) >= 7:
-            eligible7 += 1
-            if w is not None and w <= 168:
-                answered7 += 1
-    h["ttfr_median_h"] = round(statistics.median(waits), 1) if len(waits) >= 3 else None
+            answered += 1
+            answered7 += 1 if w <= 168 else 0
+    med = statistics.median_low(waits) if len(waits) >= 5 and gh.authed else None
+    h["ttfr_median_h"] = round(med, 1) if med is not None and med != math.inf else None
+    h["ttfr_unanswered"] = med == math.inf  # more than half of the sample never got a human maintainer reply
     h["ttfr_n"] = len(waits)
-    h["answered_7d_pct"] = round(100.0 * answered7 / eligible7) if eligible7 >= 5 and gh.authed else None
+    h["answered_7d_pct"] = round(100.0 * answered7 / len(waits)) if len(waits) >= 5 and gh.authed else None
     # ---------- fresh-issue race: share of new issues that got a same-repo PR within 24h
     fast, by = 0, {"insider": 0, "outside": 0, "bot": 0}
-    for i in issues:
-        created = ts(i.get("createdAt"))
+    race = [i for i in issues if i.get("authorAssociation") not in INSIDER and not is_bot(i.get("author"))]
+    for i in race:
+        created, reporter = ts(i.get("createdAt")), (i.get("author") or {}).get("login")
         for t in ((i.get("timelineItems") or {}).get("nodes") or []):
             pr = t.get("source") or t.get("subject") or {}
             if pr.get("__typename") != "PullRequest" or ((pr.get("repository") or {}).get("nameWithOwner") or "").lower() != full.lower():
                 continue
+            if (pr.get("author") or {}).get("login") == reporter:
+                continue  # people often file an issue just to attach their own PR
             pt = ts(pr.get("createdAt"))
             if pt and created and 0 <= (pt - created).total_seconds() <= 86400:
                 fast += 1
                 who = "bot" if is_bot(pr.get("author")) else "insider" if pr.get("authorAssociation") in INSIDER else "outside"
                 by[who] += 1
                 break
-    h["fresh_issue_n"] = len(issues)
-    h["fresh_issue_pr24_pct"] = round(100.0 * fast / len(issues)) if len(issues) >= 10 else None
+    h["fresh_issue_n"] = len(race)
+    h["fresh_issue_pr24_pct"] = round(100.0 * fast / len(race)) if len(race) >= 10 else None
     h["fresh_pr_by"] = by
     # ---------- docs: AI policy, CLA/DCO, claim rules, closed-to-outsiders, Windows
     docs = repo_docs(gh, full)
     files = docs["_files"]
     texts = [(lbl + ":" + p, t) for lbl, (p, t) in files.items() if lbl != "dco_config"]
-    pol, ev, src = classify_ai_policy([x for x in texts if not x[0].startswith("readme")] + [x for x in texts if x[0].startswith("readme")])
+    pol, ev, src, rules = classify_ai_policy([x for x in texts if not x[0].startswith("readme")] + [x for x in texts if x[0].startswith("readme")], full)
     agents_md = [n for n in docs["_root"] if n in ("AGENTS.md", "CLAUDE.md", ".cursorrules", ".cursor", "GEMINI.md", ".windsurfrules")] + \
                 (["copilot-instructions.md"] if "copilot-instructions.md" in docs["_dotgithub"] else [])
     if pol == "None found" and agents_md:
@@ -834,7 +887,7 @@ def repo_health(gh, full, profile, field_notes):
             pol, ev, src = "Ban", "Field note (%s): %s — not found in repo files, re-check" % (h["field_notes"][0]["observed"], [n for n in h["field_notes"] if n["kind"] == "ai_ban"][0]["note"]), "field_notes"
         elif "ai_disclosure" in fn_kinds:
             pol, ev, src = "Disclosure required", "Field note: %s — not found in repo files, re-check" % [n for n in h["field_notes"] if n["kind"] == "ai_disclosure"][0]["note"], "field_notes"
-    h.update({"ai_policy": pol, "ai_evidence": ev, "ai_source": src, "agent_files": agents_md})
+    h.update({"ai_policy": pol, "ai_evidence": ev, "ai_source": src, "ai_rules": rules, "agent_files": agents_md})
     contrib_txt = "\n".join(t for (lbl, (p, t)) in files.items() if lbl in ("contributing", "pr_template", "ai_policy"))
     all_txt = contrib_txt + "\n" + (files.get("readme", ("", ""))[1][:60000])
     cla_bot = sorted({(c.get("author") or {}).get("login") for p in prs for c in ((p.get("comments") or {}).get("nodes") or [])
@@ -861,7 +914,7 @@ def repo_health(gh, full, profile, field_notes):
     vm = VOUCH_RX.search(contrib_txt)
     if cm:
         acc, aev = "No", "Docs: " + sentence_around(all_txt if cm.re.search(all_txt) else contrib_txt, CLOSED_RX.search(all_txt) or cm)
-    elif gate_rule:
+    elif gate_rule and gate_kind != "template":
         acc = "Gated"
         aev = "%d outside PRs auto-closed by a gate: \"%s\"%s" % (len(gated), gate_rule,
                                                                   (" → the issue needs the '%s' label first" % gate_label) if gate_label else "")
@@ -873,6 +926,8 @@ def repo_health(gh, full, profile, field_notes):
         acc, aev = "No", "0 of %d decided outside PRs merged in the last 90 days" % decided
     elif "closed" in fn_kinds and len(merged) < 2:
         acc, aev = "No", "Field note (%s) + only %d outside PRs merged in 90 days" % ([n for n in h["field_notes"] if n["kind"] == "closed"][0]["observed"], len(merged))
+    elif h["merge_rate"] is not None and h["merge_rate"] < 0.2 and decided >= 8:
+        acc, aev = "Rarely", "Only %d of %d decided outside PRs merged in the last 90 days" % (len(merged), decided)
     elif len(merged) >= 2:
         acc, aev = "Yes", "%d outside PRs merged in 90 days%s" % (len(merged), (" (%d via Gerrit/commit, closed on GitHub)" % elsewhere) if elsewhere else "")
         if "closed" in fn_kinds:
@@ -885,7 +940,7 @@ def repo_health(gh, full, profile, field_notes):
     hot = (h["fresh_issue_pr24_pct"] or 0) >= 20 or (total_prs >= 600 and h["stars"] >= 20000)
     h["bot_risk"] = bool(bot_flag)
     h["bot_evidence"] = "; ".join(x for x in [
-        ("%d PRs by automation bots in sample: %s" % (h["agent_bot_prs"], ", ".join(h["bot_names"]))) if h["agent_bot_prs"] else "",
+        ("%d PRs by coding agents in the sample: %s" % (h["agent_bot_prs"], ", ".join(h["bot_names"]))) if h["agent_bot_prs"] else "",
         ("Field note: " + [n for n in h["field_notes"] if n["kind"] == "bot"][0]["note"]) if "bot" in fn_kinds else "",
         ("%d fresh issues got a bot PR within 24h" % by["bot"]) if by["bot"] else ""] if x)
     h["hot"] = bool(hot)
@@ -998,7 +1053,7 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
     age = days_ago(created) or 0
     comments = (node.get("comments") or {}).get("nodes") or []
     reporter = (node.get("author") or {}).get("login")
-    last_act = min([days_ago(x.get("createdAt")) for x in comments if x.get("createdAt")] + [age])
+    last_act = min([days_ago(x.get("createdAt")) for x in comments if x.get("createdAt") and not is_bot(x.get("author"))] + [age])
     lab_txt = " ".join(labels)
     is_bug = bool(BUG_LABEL.search(lab_txt)) or (bool(BUG_TITLE.search(title)) and not DOCS_RX.search(lab_txt))
     is_docs = bool(re.search(r"(?i)\bdoc", lab_txt)) or bool(re.search(r"(?i)^\W*(docs?|documentation)\b|\b(typo|readme)\b", title))
@@ -1060,7 +1115,9 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
     welcome = None
     for x in insiders_spoke:
         if WELCOME_RX.search(x.get("body") or ""):
-            welcome = {"by": (x.get("author") or {}).get("login"), "days_ago": round(days_ago(x["createdAt"]) or 0)}
+            auto = is_auto_text(x.get("body"))
+            if not (auto and welcome and not welcome["auto"]):
+                welcome = {"by": (x.get("author") or {}).get("login"), "days_ago": round(days_ago(x["createdAt"]) or 0), "auto": auto}
     no_assign = any(NO_ASSIGN_RX.search(x.get("body") or "") for x in insiders_spoke)
     claims = []
     for x in comments:
@@ -1100,7 +1157,7 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
     hard_lab = [l for l in labels if HARD_BLOCK_LABEL.search(l)]
     if hard_lab and not skip:
         skip = "Label '%s'" % hard_lab[0]
-    if blockers and not skip and re.search(r"(?i)(won'?t fix|not planned|by design|working as intended|not a bug|out of scope|internally|ourselves|we'?re|we are|i'?m|i am)", blockers[-1]):
+    if blockers and not skip and not welcome and HARD_BLOCK_RX.search(blockers[-1]):
         skip = "Maintainer: " + blockers[-1]
 
     # ---- repo-level hard skips
@@ -1112,9 +1169,13 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
             skip = "Repo auto-closes PRs unless the issue has the '%s' label (this one doesn't)" % h["gate_label"]
         else:
             pos.append("Has the '%s' label this repo requires for PRs" % h["gate_label"])
+    elif not skip and h.get("gate_kind") == "assign":
+        neg.append("PRs are auto-closed unless you are assigned to the issue first")
+        claim_first.append("gate")
     elif not skip and h.get("gate_rule"):
         neg.append("Repo auto-closes PRs that break its rule: \"%s\"" % h["gate_rule"][:160])
-        claim_first.append("gate")
+        if h.get("gate_kind") != "template":
+            claim_first.append("gate")
     if not skip and h.get("ai_policy") == "Ban" and profile.get("uses_ai"):
         skip = "AI-written code banned and you plan to use an AI agent"
     if not skip and full.lower() in {r.lower() for r in profile.get("avoid_repos", [])}:
@@ -1152,7 +1213,10 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
         land -= 5
         neg.append("Too few outside PRs in 90d to judge merge rate")
     t = h.get("ttfr_median_h")
-    if t is not None:
+    if h.get("ttfr_unanswered"):
+        land -= 15
+        neg.append("Most outside PRs/issues get no human maintainer reply")
+    elif t is not None:
         if t <= 24:
             land += 8
             pos.append("Maintainers reply fast (median %s)" % fmt_hours(t))
@@ -1170,13 +1234,18 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
     if h.get("answered_7d_pct") is not None and h["answered_7d_pct"] < 40:
         land -= 5
         neg.append("Only %d%% of outside PRs/issues got a maintainer reply within 7 days" % h["answered_7d_pct"])
+    if h.get("gate_kind") in ("assign", "issue"):
+        land -= 6
     if h.get("accepts_outside") == "Vouch needed":
         land -= 15
         neg.append("Needs a maintainer vouch before PRs are considered")
         claim_first.append("vouch")
-    if welcome:
-        land += 12
-        pos.append("Maintainer @%s invited a PR (%dd ago)" % (welcome["by"], welcome["days_ago"]))
+    if welcome and not welcome["auto"]:
+        land += 12 if welcome["days_ago"] <= 365 else 5
+        pos.append("Maintainer @%s invited a PR (%s)" % (welcome["by"], ago(welcome["days_ago"])))
+    elif welcome:
+        land += 4
+        pos.append("Triage automation invites a PR, posted as @%s (%s)" % (welcome["by"], ago(welcome["days_ago"])))
     elif any(WELCOME_LABEL.search(l) for l in labels):
         land += 5
         pos.append("Labelled %s" % ", ".join("'%s'" % l for l in labels if WELCOME_LABEL.search(l))[:80])
@@ -1242,12 +1311,20 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
             land -= 3
         else:
             pos.append("Reproduction included")
-    if age > 730:
-        land -= 10
+    if age > 1095:
+        land -= 20
+        neg.append("Opened %.1f years ago — check it still applies" % (age / 365.0))
+    elif age > 730:
+        land -= 12
         neg.append("Opened %.1f years ago — check it still applies" % (age / 365.0))
     elif age > 365:
         land -= 5
-    if last_act > 180:
+    if last_act > 730 and not skip:
+        skip = "Dormant: opened %.1f years ago, no human comment for %.1f years" % (age / 365.0, last_act / 365.0)
+    elif last_act > 365:
+        land -= 12
+        neg.append("No activity for %dd" % last_act)
+    elif last_act > 180:
         land -= 5
         neg.append("No activity for %dd" % last_act)
     if not insiders_spoke and not labels and age > 30:
@@ -1258,6 +1335,8 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
         pos.append("No claims, assignees or linked PRs")
     if h.get("claim_rule"):
         claim_first.append("repo rule")
+    if h.get("accepts_outside") == "Rarely":
+        land = min(land, 35)
     land = max(5, min(95, round(land)))
 
     # ---- labels
@@ -1266,7 +1345,7 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
     pol = h.get("ai_policy")
     if pol == "Ban":
         labels_out.append("AI banned — write it yourself")
-    elif pol in ("Disclosure required", "Own words"):
+    elif pol in ("Disclosure required", "Own words") or "Disclosure required" in (h.get("ai_rules") or []):
         labels_out.append("AI disclosure required")
     if (h.get("cla") or "").startswith("CLA"):
         labels_out.append("CLA")
@@ -1326,6 +1405,10 @@ def score_issue(c, node, h, profile, program_orgs, programs, dep_repos):
         "first_step": first_step, "claim_reasons": claim_first, "skip_reason": skip,
         "body_excerpt": re.sub(r"\s+", " ", re.sub(r"<!--.*?-->", " ", body, flags=re.S))[:600],
     }
+
+
+def ago(d):
+    return "%dd ago" % d if d < 90 else "%d months ago" % round(d / 30.4) if d < 730 else "%.1f years ago" % (d / 365.0)
 
 
 def fmt_hours(h):
@@ -1504,10 +1587,10 @@ def main():
     p.add_argument("--source", required=True, choices=["labels", "repos", "deps", "welcome", "programs", "targets"])
     p.add_argument("--pages", type=int, default=2)
     p.add_argument("--per-query", type=int, default=15)
-    p.add_argument("--max-repos", type=int, default=25)
+    p.add_argument("--max-repos", type=int, default=60)
     p = sub.add_parser("vet")
-    p.add_argument("--max-repos", type=int, default=40)
-    p.add_argument("--per-repo", type=int, default=4)
+    p.add_argument("--max-repos", type=int, default=60)
+    p.add_argument("--per-repo", type=int, default=3)
     p.add_argument("--workers", type=int, default=4)
     sub.add_parser("rate")
     a = ap.parse_args()
