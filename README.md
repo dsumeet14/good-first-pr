@@ -13,7 +13,7 @@
 
 ## Why
 
-"good first issue" lists are mostly dead ends. In the test run behind the screenshot, **__SKIPPED_VETTED__ of the __VETTED__ issues that passed the first filters had to be dropped**: __SKIP_BREAKDOWN__. Several popular repos were not merging outside PRs at all.
+"good first issue" lists are mostly dead ends. In the test run behind the screenshot, **395 of the 540 issues that were checked in full had to be dropped**: 225 already had an open PR, 50 were claimed in the comments, 72 looked fine until a reviewer read the thread, and the rest were stale, already fixed, or in repos that turn away outside PRs or AI-written code. And 40 of the 126 repos with enough data had merged fewer than half of their outside PRs.
 
 This skill checks what you'd otherwise check by hand, against live GitHub data, before it recommends anything:
 
@@ -126,6 +126,8 @@ python draft_claims.py   --run ../../../my-run --top 10
 python export_ics.py     --programs ../references/programs.json --out ../../../my-run/deadlines.ics
 ```
 
+`scout.py thread owner/repo#123` prints a whole issue thread in a compact form, with bots left out. `build_workbook.py --mask-people` replaces GitHub handles with `@someone`, for a workbook you want to share (the example was built that way).
+
 `scout.py profile --user <login>` reads a GitHub account's languages, dependencies and past merged PRs to pre-fill `profile.json`.
 
 ## Repository structure
@@ -144,7 +146,7 @@ good-first-pr/
 │   │   ├── programs.md/.json     # GSoC / LFX / Outreachy windows
 │   │   └── claim_etiquette.md    # claim comments maintainers answer
 │   └── scripts/
-│       ├── scout.py              # profile · discover · vet · rate (stdlib)
+│       ├── scout.py              # profile · discover · vet · thread · rate (stdlib)
 │       ├── gh_client.py          # gh-token auth, cache, rate-limit backoff (stdlib)
 │       ├── build_workbook.py     # the .xlsx (openpyxl)
 │       ├── draft_claims.py       # claims/*.md (stdlib)
