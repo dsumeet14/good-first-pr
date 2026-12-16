@@ -2,16 +2,16 @@
 
 Find open-source issues you can actually get merged. Give Claude your CV or GitHub username and get back about 10 issues that match your stack, are still unclaimed, and sit in repos that merge outside contributors' pull requests.
 
-[Website](https://dsumeet14.github.io/good-first-pr/) · [Example workbook](examples/Example_Good_First_PRs.xlsx) · [Example claim draft](examples/claims/aws-aws-cdk-26832.md) · [Releases](https://github.com/dsumeet14/good-first-pr/releases) · [Install](#install) · [FAQ](#faq)
+[Website](https://dsumeet14.github.io/good-first-pr/) · [Example workbook](examples/Example_Good_First_PRs.xlsx) · [Example claim draft](examples/claims/graphile-crystal-2987.md) · [Releases](https://github.com/dsumeet14/good-first-pr/releases) · [Install](#install) · [FAQ](#faq)
 
 ![Latest release](https://img.shields.io/github/v/release/dsumeet14/good-first-pr?style=flat-square&color=36423C&labelColor=171E1A) ![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-36423C?style=flat-square&labelColor=171E1A) ![License: MIT](https://img.shields.io/badge/license-MIT-36423C?style=flat-square&labelColor=171E1A)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.png">
-  <img src="docs/hero.png" width="1200" alt="A grid of 540 checked issues, most of them dimmed because they were dropped and 145 lit green, above the first four rows of the ranked list with fit and landability scores">
+  <img src="docs/hero.png" width="1200" alt="A grid of 578 checked issues, most of them dimmed because they were dropped and 124 lit green, above the first four rows of the ranked list with fit and landability scores">
 </picture>
 
-<sub>From a real run on 15 December 2026, for a fictional TypeScript and Python backend developer on Windows.</sub>
+<sub>From a real run on 15–16 December 2026, for a fictional TypeScript and Python backend developer on Windows.</sub>
 
 ## Quick start
 
@@ -31,16 +31,16 @@ In a hurry? Say "just find me a few". The quick search took 7 minutes in our tes
 
 ## Why it checks so much
 
-Lists of good first issues are mostly dead ends. In the test run, 395 of the 540 issues that were checked in full had to be dropped:
+Lists of good first issues are mostly dead ends. In the test run, 454 of the 578 issues that were checked in full had to be dropped:
 
 | Dropped because | Issues |
 |---|--:|
-| Someone already had an open pull request | 225 |
-| It looked fine until a reviewer read the thread | 72 |
-| It was claimed in the comments | 50 |
-| It was stale, already fixed, or in a repo that turns away outside PRs or AI-written code | 48 |
+| Someone already had an open pull request | 241 |
+| It looked fine until a reviewer read the thread | 96 |
+| It was claimed in the comments | 62 |
+| It was stale, already fixed, or in a repo that turns away outside PRs or AI-written code | 55 |
 
-**40 of the 126 repos with enough data had merged fewer than half of their outside PRs.** Some don't let you open one at all: of the 371 repos with 500 or more stars that the searches turned up, 12 use GitHub's setting that blocks pull requests from outsiders.
+**42 of the 136 repos with enough data had merged fewer than half of their outside PRs.** Some don't let you open one at all: of the 254 repos with 500 or more stars that the searches turned up, 7 use GitHub's setting that blocks pull requests from outsiders.
 
 ## The repo matters more than the label
 
@@ -235,7 +235,7 @@ good-first-pr/
 ├── tests/                        offline tests (python -m unittest discover -s tests)
 ├── .github/workflows/            runs the tests on Linux and Windows for every push
 ├── docs/                         the website and preview images
-├── tools/                        renders the preview images; checks the scores against real PRs
+├── tools/                        updates the example numbers and images; checks the scores against real PRs
 ├── package.sh                    builds good-first-pr.skill
 └── LICENSE
 ```
@@ -255,7 +255,6 @@ good-first-pr/
 
 - Scores are estimates from 90-day samples. Small repos give small samples, and those show as `n/a`.
 - Scores are good at telling repos apart and poor at telling issues apart: within one repo, the thread points picked the PR that got merged only about 52% of the time. That's why agents read the threads.
-- The example workbook, claim drafts and images come from version 1.0. Version 1.1 adds columns and changes some scores.
 - AI policies published only on an external docs site can be missed by the script. Reviewer agents check the top results, and dated field notes fill known gaps.
 - Staff with private org membership look like outside contributors on GitHub. The busiest ones are filtered out, but merge rates for company-run repos can still read a little high.
 - Program dates (GSoC, LFX, Outreachy) change. They're re-checked during a run, and the bundled copy is dated.
