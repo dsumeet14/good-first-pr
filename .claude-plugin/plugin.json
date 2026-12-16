@@ -1,7 +1,7 @@
 {
   "name": "good-first-pr",
-  "version": "1.0.0",
-  "description": "Find ~10 open-source issues you can actually get merged: parallel GitHub discovery from your CV/GitHub, then repo + issue vetting (outside-PR merge rate, maintainer reply time, claims, linked PRs, bots, AI policy, CLA) into a ranked Excel workbook with draft claim comments.",
+  "version": "1.1.0",
+  "description": "Find ~10 open-source issues you can actually get merged: parallel GitHub discovery from your CV/GitHub, then repo + issue vetting (outside-PR merge rate, time to merge, maintainer reply time, claims, linked PRs, bots, AI policy, CLA) into a ranked Excel workbook with draft claim comments. Follows up on your open PRs.",
   "author": {
     "name": "Sumeet Dube",
     "url": "https://github.com/dsumeet14"

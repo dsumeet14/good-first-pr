@@ -30,8 +30,8 @@ Resolves `profile.dependencies` to GitHub repos (npm registry `…/<pkg>/latest`
 
 ### `welcome`: issues where someone wrote "PRs welcome"
 `"PRs welcome" OR "PR welcome" OR … in:comments is:issue is:open no:assignee -linked:pr language:<L> updated:>=<120d>`: two grouped queries per language (GitHub allows five `OR`s per query). One query per phrase hits the secondary limit within minutes.
-- The phrase can come from anyone. `vet` checks it was an OWNER/MEMBER/COLLABORATOR before giving the +12 bonus.
-- Yield: small but high quality when the maintainer said it. These are the best issues a newcomer can find.
+- The phrase can come from anyone. `vet` checks it was an OWNER/MEMBER/COLLABORATOR before counting it as an invitation.
+- Yield: small but high quality when the maintainer said it. They are good issues to start from, but the repo's record still matters more than the invitation.
 
 ### `programs`: GSoC and LFX organisations
 - GSoC: `https://summerofcode.withgoogle.com/api/program/<year>/organizations/` (public JSON, no auth). It has `source_code` (GitHub URL) and `tech_tags`. The current year's list appears around late February; until then the previous year's orgs are the best proxy.

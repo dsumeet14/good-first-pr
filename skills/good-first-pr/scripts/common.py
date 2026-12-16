@@ -7,6 +7,7 @@ LABELS = [
     ("AI banned — write it yourself", "FFC7CE", "9C0006"),
     ("Bot risk", "F8CBAD", "843C0C"),
     ("Hot repo", "FCE4D6", "843C0C"),
+    ("Your PRs waiting", "FCE4D6", "843C0C"),
     ("Claim first", "FFEB9C", "9C5700"),
     ("AI disclosure required", "E4DFEC", "3F3151"),
     ("Windows: use Docker/WSL", "EDEDED", "404040"),

@@ -17,9 +17,12 @@ A claim comment is the first thing a maintainer sees from you. Its job is to sho
 - Paste a long AI-written analysis, or @-mention maintainers to ask for review on day one.
 - Open a PR before the maintainer has confirmed a design question you yourself raised.
 
+## After the claim
+Reproducing the bug, proving the test and following up on the PR are covered in `before_you_open.md`.
+
 ## Templates the drafts use
 **Plain claim:**
-> Hi! I'd like to work on this. My understanding: <one sentence>. Plan: 1) … 2) … 3) add a regression test. Could you assign it to me, or let me know if someone is already on it?
+> Hi! I'd like to work on this. My understanding: <one sentence>. Plan: 1) … 2) … 3) add a test that fails without the fix. Could you assign it to me, or let me know if someone is already on it?
 
 **Old claim exists:**
 > Hi @<previous>, are you still working on this? If not, I'd be glad to pick it up.

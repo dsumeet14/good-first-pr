@@ -3,12 +3,14 @@
 - Auth: GITHUB_TOKEN / GH_TOKEN env var, else `gh auth token`, else unauthenticated.
   The token is kept in memory, sent only to api.github.com, and never printed or written.
 - Disk cache (per run directory) so re-runs and parallel agents don't refetch.
-- Rate limits: spaces out search calls, sleeps on primary/secondary limits, retries 5xx.
+- Rate limits: spaces out search calls, sleeps on primary/secondary limits, retries 5xx and dropped connections.
 - Read-only: only GET requests, plus POST to /graphql for queries. Never mutates anything.
 """
 import hashlib
+import http.client
 import json
 import os
+import re
 import ssl
 import subprocess
 import sys
@@ -37,6 +39,11 @@ def drop_null_nodes(x):
     if isinstance(x, dict):
         return {k: drop_null_nodes(v) for k, v in x.items()}
     return x
+
+
+def public_only(q):
+    """A logged-in search also returns the user's private repos. This skill reads public data only, so every search says so."""
+    return q if re.search(r"(?<!\S)is:public(?!\S)", q) else (q + " is:public").strip()
 
 
 class GitHub:
@@ -184,7 +191,7 @@ class GitHub:
                     log("  422 for", url[:160], payload[:200])
                     return None
                 raise
-            except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+            except (OSError, http.client.HTTPException) as e:  # no connection, a timeout, or cut off halfway through an answer
                 last_err = e
                 if "CERTIFICATE_VERIFY_FAILED" in str(e) and self._switch_ca_bundle():
                     continue
@@ -240,7 +247,7 @@ class GitHub:
         return out
 
     def search_issues(self, q, sort=None, order="desc", per_page=50, max_pages=1):
-        params = {"q": q, "per_page": per_page}
+        params = {"q": public_only(q), "per_page": per_page}
         if sort:
             params["sort"] = sort
             params["order"] = order
@@ -255,7 +262,7 @@ class GitHub:
         return out
 
     def search_repos(self, q, sort=None, per_page=50, max_pages=1):
-        params = {"q": q, "per_page": per_page}
+        params = {"q": public_only(q), "per_page": per_page}
         if sort:
             params["sort"] = sort
             params["order"] = "desc"

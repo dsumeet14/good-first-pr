@@ -9,11 +9,11 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(glob.glob(os.path.join(ROOT, "skills", "*", "scripts", "scout.py"))[0]))
-import scout  # noqa: E402
+import rules  # noqa: E402
 
 
 def policy(text, src="contributing:CONTRIBUTING.md", repo="acme/app"):
-    return scout.classify_ai_policy([(src, text)], repo)[0]
+    return rules.classify_ai_policy([(src, text)], repo)[0]
 
 
 class AIPolicy(unittest.TestCase):
@@ -52,34 +52,34 @@ class AIPolicy(unittest.TestCase):
 class Comments(unittest.TestCase):
     def test_claims(self):
         for t in ("Can I work on this?", "I'd like to take this", "/assign", "I'll wait for confirmation before opening an upstream PR"):
-            self.assertTrue(scout.CLAIM_RX.search(t), t)
+            self.assertTrue(rules.CLAIM_RX.search(t), t)
         for t in ("Does this work on Windows?", "The PR template needs an update"):
-            self.assertFalse(scout.CLAIM_RX.search(t), t)
+            self.assertFalse(rules.CLAIM_RX.search(t), t)
 
     def test_more_ways_to_claim(self):
         for t in ("Would a PR that validates the flag be welcome?", "I've prepared the changes on my branch", "I have a working fix", "I'd like to pick this up.", "Root cause confirmed and fix prepared", "I'm interested in investigating this issue", "Opened **PR #40137**", "I\u2019m looking at this now"):
-            self.assertTrue(scout.CLAIM_RX.search(t), t)
+            self.assertTrue(rules.CLAIM_RX.search(t), t)
 
     def test_maintainer_hands_it_to_someone(self):
         for t in ("Feel free to take it if you want.", "Sure, go ahead!", "Before you start, could you sketch the schema?", "Would you be able to open a PR?"):
-            self.assertTrue(scout.GOAHEAD_RX.search(t), t)
-        self.assertFalse(scout.GOAHEAD_RX.search("PRs welcome."))
+            self.assertTrue(rules.GOAHEAD_RX.search(t), t)
+        self.assertFalse(rules.GOAHEAD_RX.search("PRs welcome."))
 
     def test_reporter_offers(self):
         for t in ("- [x] I'm willing to submit a PR", "we'd send that small PR and test the sign-in", "I can open a pull request for this"):
-            self.assertTrue(scout.OFFER_RX.search(t), t)
+            self.assertTrue(rules.OFFER_RX.search(t), t)
         for t in ("- [ ] I'm willing to submit a PR", "We will open an issue upstream"):  # an unticked box is not an offer
-            self.assertFalse(scout.OFFER_RX.search(scout.strip_template_noise(t)), t)
+            self.assertFalse(rules.OFFER_RX.search(rules.strip_template_noise(t)), t)
 
     def test_soft_no(self):
         for t in ("Horizontal scaling is not on our roadmap", "This is P4, nice to have", "I'd defer this until the new panel ships"):
-            self.assertTrue(scout.SOFT_NO_RX.search(t), t)
-        self.assertFalse(scout.SOFT_NO_RX.search("Confirmed, thanks for the report"))
+            self.assertTrue(rules.SOFT_NO_RX.search(t), t)
+        self.assertFalse(rules.SOFT_NO_RX.search("Confirmed, thanks for the report"))
 
     def test_language_of_the_fix(self):
-        self.assertEqual(scout.fix_language("panicked at query-builder/src/model_ext.rs:120 and lib.rs, see index.ts"), "Rust")
-        self.assertEqual(scout.fix_language("see api/db.py, runs next to Node.js and Next.js"), "Python")
-        self.assertEqual(scout.fix_language("It crashes on start"), "")
+        self.assertEqual(rules.fix_language("panicked at query-builder/src/model_ext.rs:120 and lib.rs, see index.ts"), "Rust")
+        self.assertEqual(rules.fix_language("see api/db.py, runs next to Node.js and Next.js"), "Python")
+        self.assertEqual(rules.fix_language("It crashes on start"), "")
 
     def test_mask_people(self):
         from common import mask_people
@@ -91,7 +91,7 @@ class Comments(unittest.TestCase):
 
     def test_wrapped_quote(self):
         text = "Comment on one and wait for the confirmation before you start, so two people\ndon't take the same issue. Next."
-        self.assertEqual(scout.claim_rule(text)[0], "Comment on one and wait for the confirmation before you start, so two people don't take the same issue.")
+        self.assertEqual(rules.claim_rule(text)[0], "Comment on one and wait for the confirmation before you start, so two people don't take the same issue.")
 
     def test_claim_rules(self):
         cases = {
@@ -106,72 +106,101 @@ class Comments(unittest.TestCase):
             "You want to ensure that the core team agrees with your implementation before you submit it.": "",
         }
         for text, scope in cases.items():
-            self.assertEqual(scout.claim_rule(text)[1], scope, text)
+            self.assertEqual(rules.claim_rule(text)[1], scope, text)
 
     def test_repo_specific_pr_process(self):
-        self.assertTrue(scout.PR_PROCESS_RX.search("Human-authored pull requests targeting main must be raised through [`no-mistakes`](https://x)."))
-        self.assertFalse(scout.PR_PROCESS_RX.search("Pull requests must be reviewed by a maintainer."))
+        self.assertTrue(rules.PR_PROCESS_RX.search("Human-authored pull requests targeting main must be raised through [`no-mistakes`](https://x)."))
+        self.assertFalse(rules.PR_PROCESS_RX.search("Pull requests must be reviewed by a maintainer."))
 
     def test_quotes_are_cut_at_words(self):
         t = "Please pick an issue. " + "word " * 80 + "ask to be assigned before you start " + "tail " * 80
-        q = scout.sentence_around(t, scout.CLAIM_RULE_RX.search(t))
+        q = rules.sentence_around(t, rules.CLAIM_RULE_RX.search(t))
         self.assertTrue(q.startswith("\u2026word") and q.endswith("\u2026") and len(q) <= 225, q)
 
     def test_scoping_note_is_not_a_rejection(self):
-        self.assertFalse(scout.HARD_BLOCK_RX.search("Starring items and a dedicated widget are out of scope. Contributions are welcome."))
-        self.assertTrue(scout.HARD_BLOCK_RX.search("This is out of scope for the project."))
+        self.assertFalse(rules.HARD_BLOCK_RX.search("Starring items and a dedicated widget are out of scope. Contributions are welcome."))
+        self.assertTrue(rules.HARD_BLOCK_RX.search("This is out of scope for the project."))
 
     def test_automation_posting_from_a_human_account(self):
-        self.assertTrue(scout.is_auto_text("This response was generated automatically by our issue triage automation."))
-        self.assertTrue(scout.is_auto_text("This comment is AI-generated and may contain errors."))
-        self.assertFalse(scout.is_auto_text("Happy to review a PR for this."))
+        self.assertTrue(rules.is_auto_text("This response was generated automatically by our issue triage automation."))
+        self.assertTrue(rules.is_auto_text("This comment is AI-generated and may contain errors."))
+        self.assertFalse(rules.is_auto_text("Happy to review a PR for this."))
 
     def test_bot_accounts(self):
         for n in ("aws-cdk-automation", "k8s-ci-robot", "acme-release-bot", "sqla-tester", "thing[bot]"):
-            self.assertTrue(scout.is_bot({"login": n, "__typename": "User"}), n)
+            self.assertTrue(rules.is_bot({"login": n, "__typename": "User"}), n)
         for n in ("abbott", "talbot", "robotics-fan", "cibele"):
-            self.assertFalse(scout.is_bot({"login": n, "__typename": "User"}), n)
+            self.assertFalse(rules.is_bot({"login": n, "__typename": "User"}), n)
 
 
 class Gates(unittest.TestCase):
     def test_label_must_belong_to_the_issue(self):
-        m = scout.GATE_LABEL_RX.search("We accept pull requests only for issues marked with the 'pr-welcome' label.")
+        m = rules.GATE_LABEL_RX.search("We accept pull requests only for issues marked with the 'pr-welcome' label.")
         self.assertEqual(m.group(1), "pr-welcome")
-        self.assertFalse(scout.GATE_LABEL_RX.search("This PR was closed and given the 'missing-issue-link' label."))
+        self.assertFalse(rules.GATE_LABEL_RX.search("This PR was closed and given the 'missing-issue-link' label."))
 
     def test_assignment_gate(self):
-        self.assertTrue(scout.GATE_ASSIGN_RX.search("automatically closed because you are not assigned to the linked issue"))
+        self.assertTrue(rules.GATE_ASSIGN_RX.search("automatically closed because you are not assigned to the linked issue"))
 
 
 class RepoRules(unittest.TestCase):
     def test_closed_to_outsiders(self):
-        self.assertTrue(scout.CLOSED_RX.search("We do not accept pull requests at this time."))
-        self.assertTrue(scout.CLOSED_RX.search("This project is not currently accepting contributions."))
-        self.assertFalse(scout.CLOSED_RX.search("We do not accept PRs from automated contribution farms."))
-        self.assertFalse(scout.CLOSED_RX.search("We do not accept pull requests without tests."))
+        self.assertTrue(rules.CLOSED_RX.search("We do not accept pull requests at this time."))
+        self.assertTrue(rules.CLOSED_RX.search("This project is not currently accepting contributions."))
+        self.assertFalse(rules.CLOSED_RX.search("We do not accept PRs from automated contribution farms."))
+        self.assertFalse(rules.CLOSED_RX.search("We do not accept pull requests without tests."))
 
     def test_stale_bot_is_not_a_gate(self):
-        self.assertTrue(scout.STALE_RX.search("This pull request is now stale and will be closed automatically."))
+        self.assertTrue(rules.STALE_RX.search("This pull request is now stale and will be closed automatically."))
 
     def test_not_code(self):
         for t in ("Looking for blogs and articles you've written", "Video covering good first issues", "Autonomous Agents, Unite!", "Using Acme in production? Add your organization to ADOPTERS.md",
                   "Request for Feedback: dropping 32-bit ARM", "[Tracking] v3 release"):
-            self.assertTrue(scout.NOT_CODE_RX.search(t), t)
+            self.assertTrue(rules.NOT_CODE_RX.search(t), t)
         for t in ("Video player freezes on seek"[6:], "Fix crash when sharing a blog post", "Add tracking of retries"):
-            self.assertFalse(scout.NOT_CODE_RX.search(t), t)
+            self.assertFalse(rules.NOT_CODE_RX.search(t), t)
 
     def test_proposals_need_a_go_ahead(self):
         for t in ("[RFC]: Add a new model", "[DISCUSSION] memory usage", "Proposal: plugin starter"):
-            self.assertTrue(scout.PROPOSAL_RX.search(t), t)
-        self.assertFalse(scout.PROPOSAL_RX.search("[Bug]: proposal form crashes"))
+            self.assertTrue(rules.PROPOSAL_RX.search(t), t)
+        self.assertFalse(rules.PROPOSAL_RX.search("[Bug]: proposal form crashes"))
+
+
+class ConditionalAiRules(unittest.TestCase):
+    """A rule about unreviewed AI output, or about how to talk to maintainers, is not a ban on AI-written code."""
+
+    def policy(self, text):
+        return rules.classify_ai_policy([("AI_POLICY.md", text)], "acme/app")[0]
+
+    def test_not_bans(self):
+        for text in ("Submitting AI-generated content that you have not personally reviewed and understood will not be accepted.",
+                     "We do not allow autonomous AI agents to contribute to this project."):
+            self.assertEqual(self.policy(text), "Strict on low-effort AI", text)
+        self.assertEqual(self.policy("Do not use AI to generate answers to questions from maintainers."), "Own words")
+
+    def test_still_bans(self):
+        for text in ("We do not allow AI-generated code in this repository.", "AI-generated pull requests are not accepted here, sorry.",
+                     "All code must be human-written; AI-generated code is not accepted.", "Never use AI to write code or comments, AI contributions will be rejected."):
+            self.assertEqual(self.policy(text), "Ban", text)
+
+
+class PrLimits(unittest.TestCase):
+    def test_limits_are_read(self):
+        for text, n in (("Open PR limit: you can have at most 3 open PRs at a time.", 3), ("Please submit no more than two pull requests at a time.", 2),
+                        ("Contributors may have no more than 10 pull requests open at a time.", 10), ("Keep a maximum of one active PR.", 1)):
+            self.assertEqual(rules.pr_limit(text)[0], n, text)
+
+    def test_other_numbers_are_not_limits(self):
+        for text in ("We merge up to 3 pull requests a day.", "Touch no more than 3 files in one pull request.", "PRs need at most two approvals.", ""):
+            self.assertIsNone(rules.pr_limit(text)[0], text)
 
 
 class AgentBots(unittest.TestCase):
     def test_only_coding_agents_count_as_competition(self):
         for n in ("copilot-swe-agent", "devin-ai-integration", "google-labs-jules"):
-            self.assertTrue(scout.AGENT_BOT_RX.search(n), n)
+            self.assertTrue(rules.AGENT_BOT_RX.search(n), n)
         for n in ("homarr-crowdin", "patchback", "acme-release-bot", "renovate", "mintlify"):
-            self.assertFalse(scout.AGENT_BOT_RX.search(n), n)
+            self.assertFalse(rules.AGENT_BOT_RX.search(n), n)
 
 
 if __name__ == "__main__":

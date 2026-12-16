@@ -3,18 +3,20 @@
 Usage:
   python draft_claims.py --run <run_dir> [--top 10] [--out-dir <run_dir>/claims] [--today YYYY-MM-DD]
 
-Reads <run>/final.json (written by build_workbook.py, includes reviewer overrides) and <run>/repos.json.
+Reads <run>/final.json (written by build_workbook.py, includes reviewer overrides) or <run>/vetted.json, whichever is
+newer, and <run>/repos.json.
 Writes claims/<owner>-<repo>-<issue>.md. These are DRAFTS for the user to edit and post themselves:
 this script never posts anything. Where a project asks for text in the contributor's own words or bans
 AI-written contributions, the file contains talking points instead of a ready-to-paste comment.
 """
 import argparse
 import datetime as dt
-import json
 import os
 import re
 
 from common import utf8_output
+from core import jload
+from my_prs import waiting_note
 
 NOT_A_CHECK = re.compile(r"(?i)(^_|release|publish|deploy|docs?\b|stale|label|triage|dependabot|renovate|codeql|scorecard|crowdin|bump|backport|"
                          r"changelog|welcome|greet|lock|cla\b|notify|nightly|cron|preview|docker|image|sync|auto)")
@@ -30,12 +32,32 @@ def ci_checks(h):
     return ["`%s`" % w for w in first[:3]]
 
 
-def jload(p, default=None):
-    try:
-        with open(p, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return default
+def latest_ranked(run):
+    """The ranked issues from the last step that ran: a quick run skips the workbook, so final.json may be from an older run."""
+    final, vetted = os.path.join(run, "final.json"), os.path.join(run, "vetted.json")
+    use_final = os.path.exists(final) and (not os.path.exists(vetted) or os.path.getmtime(final) >= os.path.getmtime(vetted))
+    return (jload(final if use_final else vetted, {}) or {}).get("ranked", [])
+
+
+def before_you_open(r, h):
+    """The checks to do with the code in front of you. The reasons are in references/before_you_open.md."""
+    base = h.get("default_branch") or "the default branch"
+    lines = []
+    if r.get("is_docs"):
+        lines += ["The text is still wrong or missing on today's `%s`." % base, "The docs build or preview works, and the links go where they should."]
+    else:
+        lines += ["%s on today's `%s`, not on an old checkout." % ("The bug still happens" if r.get("is_bug") else "It is still missing", base),
+                  "The tests run my code, not an older build or an installed copy (break the function on purpose: the tests must fail)."]
+    if r.get("is_bug"):
+        lines += ["Without the fix, the new test fails, and the message describes this bug. With the fix, it passes.",
+                  "A control test for a nearby case that was never broken passes both with and without the fix."]
+    elif not r.get("is_docs"):
+        lines += ["There is a test for the new behaviour, and one showing that nothing changes when it isn't used."]
+    checks = ", ".join(ci_checks(h))
+    lines += ["The checks CI runs pass here too%s." % (": " + checks if checks else ""), "I read my whole diff and removed anything unrelated."]
+    limit = h.get("pr_limit")
+    lines.append("I have room for another PR here: `scout.py status`%s." % (" (the repo allows %d open at once)" % limit if limit else ""))
+    return ["- [ ] " + x for x in lines]
 
 
 def plan_lines(r, h):
@@ -53,7 +75,7 @@ def plan_lines(r, h):
     if r.get("is_bug"):
         return ["Reproduce on `%s` using the steps in the issue%s." % (base, "" if r.get("repro") == "Yes" else " (write a minimal repro first — the report has none)"),
                 "Find the cause and keep the fix small and focused.",
-                "Add a regression test that fails before the fix and passes after.",
+                "Add a regression test that fails without the fix and passes with it, plus a control for a case that already worked.",
                 run]
     return ["Confirm the expected behaviour/API with a maintainer in the issue before writing much code.",
             "Implement the smallest version that solves the issue.",
@@ -69,8 +91,7 @@ def main():
     ap.add_argument("--out-dir")
     ap.add_argument("--today", default=dt.date.today().isoformat())
     a = ap.parse_args()
-    final = jload(os.path.join(a.run, "final.json")) or {}
-    ranked = final.get("ranked") or (jload(os.path.join(a.run, "vetted.json"), {}) or {}).get("ranked", [])
+    ranked = latest_ranked(a.run)
     repos = (jload(os.path.join(a.run, "repos.json"), {}) or {}).get("repos", {})
     profile = jload(os.path.join(a.run, "profile.json"), {}) or {}
     out_dir = a.out_dir or os.path.join(a.run, "claims")
@@ -131,6 +152,9 @@ def main():
                  "Labels: %s" % (" · ".join(r.get("labels", [])) or "none"), "",
                  "## Before you post", "",
                  "- [ ] Re-read the thread: checked on %s with no assignee, no open PR and no recent claim. Re-check: things move fast." % a.today]
+        room = waiting_note(h.get("my_open_prs") or 0, h.get("pr_limit"))
+        if room:
+            lines.append("- [ ] **%s.**" % room)
         if h.get("claim_rule"):
             lines.append("- [ ] Contributing guide says%s: \"%s\"" % (" (for features and large changes)" if h.get("claim_rule_scope") == "big" else "", h["claim_rule"]))
         if h.get("pr_rule"):
@@ -162,7 +186,8 @@ def main():
                 comment += ["", "_Disclosure: an AI assistant helped me find this issue and draft this comment._"]
             lines += ["```markdown"] + comment + ["```", "",
                       "_Edit it so it sounds like you: drop anything you're not sure about, add what you found when reproducing._", ""]
-        lines += ["## Your plan", "", plan_txt, "", "## Why this issue", "",
+        lines += ["## Your plan", "", plan_txt, "", "## Before you open the PR", ""] + before_you_open(r, h)
+        lines += ["", "## Why this issue", "",
                   "- **Why it's landable:** %s" % (r.get("why") or "n/a"),
                   "- **Watch out for:** %s" % (r.get("risks") or "nothing specific found"),
                   "- **First step:** %s" % (r.get("first_step") or ""), ""]

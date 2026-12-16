@@ -38,6 +38,7 @@ Fill it from the CV, `github_profile.json` (from `scout.py profile`) and the int
 | `os` | `windows` / `macos` / `linux`. Windows adds the WSL/Docker flag where a project needs it. |
 | `disk_budget_gb` | Repos estimated over budget lose 10 points; over 2× the budget they're skipped. |
 | `min_stars` / `dep_min_stars` | Star floor for discovered repos / for libraries they already depend on (lower, because "I fixed a bug in a library I use" is a good story even for a small library). |
+| `github` | Their GitHub login. With it, `vet` counts the PRs they already have open in each repo, and `status` knows whose PRs to check. |
 | `past_contrib_repos` | Repos where they already have merged PRs (from `profile --user`): a fit bonus. |
 | `target_repos` | Repos they specifically want in on (`discover --source targets`). |
 

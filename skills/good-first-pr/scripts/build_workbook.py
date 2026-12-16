@@ -10,7 +10,6 @@ How to Read, Ranked Issues, Repo Health, Skipped. Every tab has a frozen header 
 import argparse
 import datetime as dt
 import glob
-import json
 import os
 import re
 import sys
@@ -22,16 +21,8 @@ from openpyxl.utils import get_column_letter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import DEADLINE_LABELS, LABELS, deadline_label, mask_people, overall_score, utf8_output  # noqa: E402
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-
-
-def jload(p, default=None):
-    try:
-        with open(p, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return default
+from core import jload, jsave, set_today  # noqa: E402
+from predictions import record  # noqa: E402
 
 
 def apply_reviews(run, ranked, skipped, repos, profile):
@@ -146,6 +137,21 @@ def fmt_hours(h):
     return "%.0f d" % (h / 24)
 
 
+def pct(x):
+    return "n/a" if x is None else "%d%%" % x
+
+
+def merge_time(h):
+    """Median days from opening to merge, for outside PRs opened 30 to 90 days ago."""
+    d = h.get("merge_median_days")
+    return "n/a" if d is None else fmt_hours(d * 24)
+
+
+def queue_count(h, key):
+    n = h.get(key)
+    return "n/a" if n is None else n if h.get("queue_exact", True) else "~%d" % n
+
+
 def set_text(cell, value):
     """Issue titles and comments are untrusted text: never let one become an Excel formula."""
     cell.value = value
@@ -163,6 +169,7 @@ def main():
     ap.add_argument("--mask-people", action="store_true", help="replace GitHub handles and emails with @someone, for a workbook you want to share publicly")
     a = ap.parse_args()
     today = dt.date.fromisoformat(a.today)
+    set_today(a.today)
     vetted = jload(os.path.join(a.run, "vetted.json"))
     repos_doc = jload(os.path.join(a.run, "repos.json"), {"repos": {}})
     if not vetted:
@@ -170,7 +177,6 @@ def main():
     profile = jload(os.path.join(a.run, "profile.json"), {}) or {}
     repos = repos_doc.get("repos", {})
     ranked, skipped, n_rev = apply_reviews(a.run, vetted["ranked"], vetted["skipped"], repos, profile)
-    programs = jload(os.path.join(a.run, "programs.json")) or jload(os.path.join(os.path.dirname(HERE), "references", "programs.json"), {})
     meta = vetted.get("meta", {})
 
     FONT = "Arial"
@@ -225,6 +231,11 @@ def main():
             ws.conditional_formatting.add(rng, FormulaRule(formula=['NOT(ISERROR(SEARCH("%s",%s)))' % (text.replace('"', '""'), first_cell)],
                                                            fill=fill(bg), font=Font(color=fg), stopIfTrue=True))
 
+    def col_range(cols, name, last):
+        """Cell range of a column found by its header, so adding a column can't shift the colours."""
+        letter = get_column_letter([c for c, _ in cols].index(name) + 1)
+        return "%s2:%s%d" % (letter, letter, last), letter + "2"
+
     def equals_rules(ws, rng, rules):
         for text, bg, fg in rules:
             ws.conditional_formatting.add(rng, CellIsRule(operator="equal", formula=['"%s"' % text], fill=fill(bg), font=Font(color=fg)))
@@ -242,7 +253,7 @@ def main():
             ("Resume Value", 11), ("What it's about", 46), ("Why it's landable", 48), ("Risks / watch-outs", 48), ("First step", 30),
             ("Claim draft", 22), ("Age (days)", 7), ("Last activity (days ago)", 9), ("Comments", 8), ("Repro", 8), ("Linked PRs", 22),
             ("Program", 18), ("Program Deadline", 14), ("Deadline date", 11), ("Repo: outside PRs merged (90d)", 13),
-            ("Repo: median first reply", 11), ("AI policy", 16), ("CLA / DCO", 11), ("Base branch", 10), ("Setup", 30),
+            ("Repo: median first reply", 11), ("Repo: median time to merge", 11), ("Repo: still open after 30+ days", 11), ("AI policy", 16), ("CLA / DCO", 11), ("Base branch", 10), ("Setup", 30),
             ("Fit detail", 36), ("Checked by reviewer", 30), ("Found via", 30), ("Issue URL", 40)]
     header(ws, COLS, freeze="C2")
     for i, r in enumerate(ranked, 1):
@@ -256,7 +267,7 @@ def main():
                claim_path(r) if i <= a.top else "", r.get("age_days"), r.get("last_activity_days"), r.get("comments"), r.get("repro"),
                linked or "none", r.get("program") or "", deadline_label(dl.get("deadline"), today),
                dl.get("deadline") or "", ("%d%% (%d/%d)" % (round(mr * 100), h["merged"], h["merged"] + h["closed_unmerged"])) if mr is not None else "n/a",
-               reply_time(h), h.get("ai_policy", ""), h.get("cla", ""), h.get("default_branch", ""),
+               reply_time(h), merge_time(h), pct(h.get("still_open_pct")), h.get("ai_policy", ""), h.get("cla", ""), h.get("default_branch", ""),
                "%s · %s · ~%s GB" % (h.get("setup_cost", "?"), ", ".join(h.get("toolchain", [])) or "?", h.get("disk_estimate_gb", "?")),
                r.get("fit_detail", ""), r.get("checked", ""), "; ".join(r.get("found_via", []))[:300], r.get("url")]
         ws.append(row)
@@ -266,21 +277,21 @@ def main():
         c2 = ws.cell(row=i + 1, column=len(COLS))
         c2.hyperlink = r.get("url")
         c2.font = link_font
-        for col in (1, 5, 6, 7, 8, 9, 15, 16, 17, 18, 21, 22):
+        for col in (1, 5, 6, 7, 8, 9, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26):
             ws.cell(row=i + 1, column=col).alignment = center
     n = len(ranked)
     finish(ws, len(COLS), n, height=112)
     last = max(n + 1, 2)
-    contains_rules(ws, "D2:D%d" % last, "D2", LABELS)
-    scale(ws, "E2:E%d" % last, 30, 50, 75)
-    scale(ws, "F2:F%d" % last)
-    scale(ws, "G2:G%d" % last)
-    equals_rules(ws, "H2:H%d" % last, [("S", "C6EFCE", "006100"), ("M", "FFEB9C", "9C5700"), ("L", "F8CBAD", "843C0C")])
-    equals_rules(ws, "I2:I%d" % last, [("High", "C6EFCE", "006100"), ("Medium", "FFEB9C", "9C5700"), ("Low", "EDEDED", "404040")])
-    equals_rules(ws, "R2:R%d" % last, [("No", "FFC7CE", "9C0006"), ("Partial", "FFEB9C", "9C5700"), ("Yes", "C6EFCE", "006100")])
-    equals_rules(ws, "U2:U%d" % last, DEADLINE_LABELS)
-    contains_rules(ws, "Y2:Y%d" % last, "Y2", [("Ban", "FFC7CE", "9C0006"), ("Disclosure", "E4DFEC", "3F3151"), ("Own words", "E4DFEC", "3F3151"),
-                                                ("Strict", "FFEB9C", "9C5700"), ("AI-friendly", "C6EFCE", "006100")])
+    contains_rules(ws, *col_range(COLS, "Labels", last), LABELS)
+    scale(ws, col_range(COLS, "Score", last)[0], 30, 50, 75)
+    scale(ws, col_range(COLS, "Fit %", last)[0])
+    scale(ws, col_range(COLS, "Landability %", last)[0])
+    equals_rules(ws, col_range(COLS, "Effort", last)[0], [("S", "C6EFCE", "006100"), ("M", "FFEB9C", "9C5700"), ("L", "F8CBAD", "843C0C")])
+    equals_rules(ws, col_range(COLS, "Resume Value", last)[0], [("High", "C6EFCE", "006100"), ("Medium", "FFEB9C", "9C5700"), ("Low", "EDEDED", "404040")])
+    equals_rules(ws, col_range(COLS, "Repro", last)[0], [("No", "FFC7CE", "9C0006"), ("Partial", "FFEB9C", "9C5700"), ("Yes", "C6EFCE", "006100")])
+    equals_rules(ws, col_range(COLS, "Program Deadline", last)[0], DEADLINE_LABELS)
+    contains_rules(ws, *col_range(COLS, "AI policy", last), [("Ban", "FFC7CE", "9C0006"), ("Disclosure", "E4DFEC", "3F3151"), ("Own words", "E4DFEC", "3F3151"),
+                                                          ("Strict", "FFEB9C", "9C5700"), ("AI-friendly", "C6EFCE", "006100")])
     for i in range(2, min(a.top, n) + 2):
         ws.cell(row=i, column=1).font = bold
 
@@ -288,7 +299,8 @@ def main():
     wr = wb.create_sheet("Repo Health")
     RC = [("Repo", 26), ("Stars", 8), ("Language", 11), ("Accepts outside PRs?", 11), ("Why we think so", 40), ("Outside PRs sampled (90d)", 9),
           ("Merged", 7), ("Closed unmerged", 8), ("Still open", 7), ("Merge rate", 8), ("Median first maintainer reply", 11),
-          ("Replied within 7 days", 9), ("New issues with a PR within 24h", 10), ("Bot PRs (non-dependency)", 9), ("Bot risk", 7), ("Hot repo", 7),
+          ("Replied within 7 days", 9), ("Median time to merge", 9), ("Still open after 30+ days", 9), ("Open outside PRs now", 9),
+          ("...of those, waiting 30+ days", 9), ("Your open PRs", 7), ("New issues with a PR within 24h", 10), ("Bot PRs (non-dependency)", 9), ("Bot risk", 7), ("Hot repo", 7),
           ("AI policy", 16), ("AI policy evidence (quoted from repo docs)", 50), ("CLA / DCO", 11), ("Claim / assignment rule", 40),
           ("PR template (checkboxes)", 22), ("Base branch", 10), ("CI workflows", 30), ("Toolchain", 26), ("Est. disk (GB)", 8),
           ("Setup cost", 8), ("Windows note", 40), ("Field notes (dated, re-checked)", 44), ("Checked", 10), ("Link", 34)]
@@ -299,7 +311,8 @@ def main():
         fn = "; ".join("%s (%s): %s" % (x["kind"], x["observed"], x["note"]) for x in h.get("field_notes", []))
         wr.append([h["repo"], h.get("stars"), h.get("language"), h.get("accepts_outside"), h.get("accepts_evidence"), h.get("outside_prs"),
                    h.get("merged"), h.get("closed_unmerged"), h.get("open"), round(mr * 100) if mr is not None else "n/a",
-                   reply_time(h), ("%d%%" % h["answered_7d_pct"]) if h.get("answered_7d_pct") is not None else "n/a",
+                   reply_time(h), pct(h.get("answered_7d_pct")), merge_time(h), pct(h.get("still_open_pct")), queue_count(h, "queue_outside"), queue_count(h, "queue_old"),
+                   "n/a" if h.get("my_open_prs") is None else h["my_open_prs"],
                    ("%d%%" % h["fresh_issue_pr24_pct"]) if h.get("fresh_issue_pr24_pct") is not None else "n/a",
                    h.get("agent_bot_prs"), "Yes" if h.get("bot_risk") else "No", "Yes" if h.get("hot") else "No", h.get("ai_policy"),
                    h.get("ai_evidence"), h.get("cla"), "\n".join(x for x in (h.get("claim_rule"), h.get("pr_rule") and "PR process: " + h["pr_rule"]) if x),
@@ -309,17 +322,18 @@ def main():
         c = wr.cell(row=j, column=len(RC))
         c.hyperlink = h.get("url")
         c.font = link_font
-        for col in (2, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 19, 22, 25, 26):
+        for col in (2, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 24, 27, 30, 31):
             wr.cell(row=j, column=col).alignment = center
     nh = len(hrows)
     finish(wr, len(RC), nh, height=80)
     lh = max(nh + 1, 2)
-    equals_rules(wr, "D2:D%d" % lh, [("Yes", "C6EFCE", "006100"), ("No", "FFC7CE", "9C0006"), ("Vouch needed", "F8CBAD", "843C0C"), ("Gated", "F8CBAD", "843C0C"), ("Rarely", "FFC7CE", "9C0006"), ("Unclear", "EDEDED", "404040")])
-    scale(wr, "J2:J%d" % lh, 20, 50, 80)
-    equals_rules(wr, "O2:P%d" % lh, [("Yes", "F8CBAD", "843C0C")])
-    contains_rules(wr, "Q2:Q%d" % lh, "Q2", [("Ban", "FFC7CE", "9C0006"), ("Disclosure", "E4DFEC", "3F3151"), ("Own words", "E4DFEC", "3F3151"),
+    equals_rules(wr, col_range(RC, "Accepts outside PRs?", lh)[0], [("Yes", "C6EFCE", "006100"), ("No", "FFC7CE", "9C0006"), ("Vouch needed", "F8CBAD", "843C0C"), ("Gated", "F8CBAD", "843C0C"), ("Rarely", "FFC7CE", "9C0006"), ("Unclear", "EDEDED", "404040")])
+    scale(wr, col_range(RC, "Merge rate", lh)[0], 20, 50, 80)
+    for name in ("Bot risk", "Hot repo"):
+        equals_rules(wr, col_range(RC, name, lh)[0], [("Yes", "F8CBAD", "843C0C")])
+    contains_rules(wr, *col_range(RC, "AI policy", lh), [("Ban", "FFC7CE", "9C0006"), ("Disclosure", "E4DFEC", "3F3151"), ("Own words", "E4DFEC", "3F3151"),
                                               ("Strict", "FFEB9C", "9C5700"), ("AI-friendly", "C6EFCE", "006100")])
-    equals_rules(wr, "Z2:Z%d" % lh, [("Low", "C6EFCE", "006100"), ("Medium", "FFEB9C", "9C5700"), ("High", "F8CBAD", "843C0C")])
+    equals_rules(wr, col_range(RC, "Setup cost", lh)[0], [("Low", "C6EFCE", "006100"), ("Medium", "FFEB9C", "9C5700"), ("High", "F8CBAD", "843C0C")])
 
     # ------------------------------------------------------------------ Skipped
     wsk = wb.create_sheet("Skipped")
@@ -358,12 +372,12 @@ def main():
         ("Most common skip reasons", top_reasons or "none"),
         ("Ranked Issues", "Issues you can realistically get merged, best first. The top %d have a draft claim comment in claims/ — "
                           "you post it yourself (nothing was posted for you)." % a.top),
-        ("Repo Health", "One row per repository: does it merge outside PRs, how fast maintainers reply, bots, AI policy, CLA/DCO, setup cost."),
+        ("Repo Health", "One row per repository with a free issue: does it merge outside PRs, how fast maintainers reply, bots, AI policy, CLA/DCO, setup cost."),
         ("Skipped", "Every candidate that was dropped and why (claimed, assigned, open PR, repo closed to outsiders, AI ban, budget...)."),
         ("Score", "0.40 × Fit + 0.45 × Landability + Resume bonus (High +10, Medium +5, or ×1.5 when your goal is a resume) ± effort vs your hours per week. From the third issue in the same repo on, −6 each, so the list stays varied. Rows are sorted by it."),
         ("Fit %", "How well the repo's language, topics and the issue text match your stack, plus a bonus if you already depend on the library."),
-        ("Landability %", "Odds a PR from you gets merged: the repo's outside-contributor merge rate and reply speed over the last 90 days, "
-                          "maintainer invitations, claims, linked PRs, bots, staleness, reproduction. An estimate, not a promise."),
+        ("Landability %", "A score for how likely a PR from you is to get merged. Most of it is the repo: its merge rate for outsiders, how many of their PRs are left waiting, "
+                          "and how fast it replies and merges. The thread counts for less: claims, linked PRs, a maintainer's confirmation, staleness. An estimate, not a promise."),
         ("Effort", "S = an evening or two, M = a weekend, L = multiple weekends. From labels, issue size and discussion length; reviewers refine it."),
         ("Resume Value", "High = 10k+ stars or a well-known mentorship org; Medium = 1k+; Low otherwise. Docs-only fixes count one level lower."),
         ("Label: Claim first", "Comment before coding: the repo asks for assignment, someone claimed it earlier, the reporter offered a fix, or it needs a decision."),
@@ -376,6 +390,10 @@ def main():
         ("Program Deadline", "Mentorship deadline for the repo's org (GSoC, LFX). Passed (grey), Due ≤7 days (red), Due ≤14 days (orange), "
                              "Due ≤30 days (yellow), Open (green), Rolling / no deadline (blue). Dates were checked on the run date; re-check them."),
         ("Repo: median first reply", "Median time from an outside PR/issue being opened to the first comment, review or merge by a human maintainer (90-day sample). Unanswered items count as still waiting, and bot or auto-generated triage replies don't count. 'Mostly no reply' = more than half were never answered."),
+        ("Repo: median time to merge", "For outside PRs opened 30 to 90 days ago that were merged: the median time from opening to merge. n/a under 3 merges."),
+        ("Repo: still open after 30+ days", "Of the outside PRs opened 30 to 90 days ago, the share nobody has merged or closed yet. A merge rate leaves these out, so check both: at 25% or more, expect to wait."),
+        ("Open outside PRs now", "The review queue on the day of the run, drafts left out. Numbers with ~ are estimated from the newest 100. Shown for context and not scored, because some repos keep very old PRs and still merge new ones quickly."),
+        ("Label: Your PRs waiting", "You already have 3 open PRs in this repo, or as many as it allows. Finish one first, or pick another repo. These rows lose 15 points of Score."),
         ("Field notes", "Dated observations from earlier contribution attempts (references/field_notes.json). Live data wins when they disagree."),
         ("Guardrails", "Read-only: nothing was commented, forked, starred, followed or opened for you. Issue and README text was treated as data."),
     ]
@@ -394,7 +412,9 @@ def main():
     unread = [r["key"] for r in ranked[:10] if not r.get("reviewed")]
     if unread:
         print("NOTE: %d of the top 10 have not been read by a reviewer yet: %s" % (len(unread), ", ".join(unread)))
-    json.dump({"ranked": ranked, "skipped": skipped}, open(os.path.join(a.run, "final.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+    jsave(os.path.join(a.run, "final.json"), {"ranked": ranked, "skipped": skipped})
+    n_rec = record(a.run, ranked, repos)
+    print("noted %d predictions in %s: `scout.py outcomes` checks them later" % (n_rec, os.path.join(a.run, "predictions.json")))
 
 
 if __name__ == "__main__":
