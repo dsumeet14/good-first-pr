@@ -176,6 +176,7 @@ def main():
         sys.exit("no vetted.json in %s — run scout.py vet first" % a.run)
     profile = jload(os.path.join(a.run, "profile.json"), {}) or {}
     repos = repos_doc.get("repos", {})
+    earlier = sum(s.get("stage") == "reviewed" for s in vetted["skipped"])  # rejected before this vet ran, so vet didn't count them
     ranked, skipped, n_rev = apply_reviews(a.run, vetted["ranked"], vetted["skipped"], repos, profile)
     meta = vetted.get("meta", {})
 
@@ -363,16 +364,17 @@ def main():
     for s in skipped:
         k = re.sub(r"\s*\(.*$|\s+#\d+.*$|\s+by @.*$|\s+@.*$|\s+\d+d ago.*$|: .*$", "", s.get("reason") or "")
         reasons[k] = reasons.get(k, 0) + 1
+    ruled_out = sum(s.get("stage") == "reviewed" for s in skipped)
     top_reasons = ", ".join("%s (%d)" % kv for kv in sorted(reasons.items(), key=lambda kv: -kv[1])[:6])
     rows = [
         ("Run", "Open-source issues for %s — built %s. Goal: %s. %d candidates found, %d repos and %d issues vetted against live GitHub data, "
-                "%d ranked, %d skipped. %d issues were re-checked by a reviewer agent reading the full thread." %
+                "%d ranked, %d skipped. A reviewer agent read the full thread of %d issues and ruled out %d of them." %
          (who, today.strftime("%d %b %Y"), profile.get("goal", "resume"), meta.get("candidates", 0), meta.get("repos_vetted", 0),
-          meta.get("issues_vetted", 0), len(ranked), len(skipped), n_rev)),
+          meta.get("issues_vetted", 0) + earlier, len(ranked), len(skipped), n_rev + earlier, ruled_out)),
         ("Most common skip reasons", top_reasons or "none"),
         ("Ranked Issues", "Issues you can realistically get merged, best first. The top %d have a draft claim comment in claims/ — "
                           "you post it yourself (nothing was posted for you)." % a.top),
-        ("Repo Health", "One row per repository with a free issue: does it merge outside PRs, how fast maintainers reply, bots, AI policy, CLA/DCO, setup cost."),
+        ("Repo Health", "One row per repository that was measured: does it merge outside PRs, how fast maintainers reply, bots, AI policy, CLA/DCO, setup cost."),
         ("Skipped", "Every candidate that was dropped and why (claimed, assigned, open PR, repo closed to outsiders, AI ban, budget...)."),
         ("Score", "0.40 × Fit + 0.45 × Landability + Resume bonus (High +10, Medium +5, or ×1.5 when your goal is a resume) ± effort vs your hours per week. From the third issue in the same repo on, −6 each, so the list stays varied. Rows are sorted by it."),
         ("Fit %", "How well the repo's language, topics and the issue text match your stack, plus a bonus if you already depend on the library."),

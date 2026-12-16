@@ -127,6 +127,9 @@ def main():
         scope = h.get("claim_rule_scope")
         if r.get("ask"):  # written by the reviewer
             ask = r["ask"] + (" If it does, could you assign it to me?" if scope == "assign" and "assign" not in r["ask"].lower() else "")
+            who = re.match(r"Hi (@[\w-]+),", opener)
+            if who and who.group(1).lower() in ask.lower():  # the question already asks that person: don't ask twice
+                opener = "Hi! I'd be glad to pick this up."
         elif "decision" in reasons:
             ask = "Before I start, which approach would you prefer? <ADD THE SPECIFIC QUESTION AFTER READING THE THREAD>"
         elif scope == "assign":

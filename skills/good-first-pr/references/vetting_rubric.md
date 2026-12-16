@@ -42,6 +42,7 @@ What `scout.py vet` measures, how scores are computed, when an issue is skipped,
 | **Closed attempts** | 1: −3. 2: −10. 3 or more: −16 ("read why") |
 | **Handed to someone**: a maintainer or the reporter tells a commenter "feel free to take it", "go ahead", "assigned to you", or asks them for a PR or an update, or approves the plan they posted | Skip for 45 days, then treated as an old claim |
 | **Active contributor**: an outsider wrote 2+ long comments (or one very long one) in the last 30 days | −18, `Claim first` |
+| **A PR that only a comment points to** ("Opened a PR for this: …/cli/pull/388", "there is already an open PR: #758"): GitHub doesn't list it on the issue | −15, *Claim first*, and the PR is named under Risks: open it to see if it's alive |
 | **Claim comment** ("can I work on this", "/assign", "I have a fix", "would a PR be welcome?", "is that the approach you'd prefer?"…), or a link to a branch or commit **in the commenter's own fork** | Maintainer claim within 90 days → skip. Outsider claim within 21 days → skip, unless maintainers said "no need to ask". 21–90 days → −12, `Claim first`. ≥3 different claimers → −10 "crowded" |
 | **Reporter offered to fix** (checked template box or "I can submit a PR"), issue under 60 days old | −18, `Claim first` |
 | **Maintainer invitation** ("PRs welcome", "happy to accept a PR"…) by an insider | +6, or +3 when it's over a year old. Posted by triage automation: +2 |
@@ -113,7 +114,7 @@ Only include the fields you're changing. Scores are recomputed from your values.
 - Make sure no top-10 issue is in a repo whose AI policy conflicts with `uses_ai`.
 
 ## E. Where the points come from
-On 2026-12-16 the checks were compared with what really happened in the 138 repos of the test run, using `tools/backtest.py` in the source repository.
+On 2026-12-16 the checks were compared with what really happened in the 138 repos of a run from 15 December 2026, using `tools/backtest.py` in the source repository.
 
 **Repos** (110 with enough data): do the numbers from PRs opened 30 to 90 days earlier predict the share of newer outside PRs (opened 7 to 30 days earlier) that were already merged? Rank correlation, where 0 is no link and 1 is a perfect one:
 

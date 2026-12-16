@@ -45,6 +45,13 @@ class AIPolicy(unittest.TestCase):
         self.assertEqual(policy("Gemini CLI contributors must not have more than 3 issues assigned; more will be rejected.",
                                 repo="google-gemini/gemini-cli"), "None found")
 
+    def test_agents_banned_for_outsiders(self):
+        kysely = "External contributors are not allowed to drive agents in pull requests or comments, including asking to be assigned to an issue."
+        self.assertEqual(policy(kysely), "Ban")
+        self.assertEqual(policy("Agents are not allowed in pull requests from outside.", src="ai_policy:AI_POLICY.md"), "Ban")
+        self.assertEqual(policy("Collaborators are allowed to drive agents when contributing."), "None found")
+        self.assertEqual(policy("Estate agents are not allowed to open an account."), "None found")
+
     def test_banned_users_are_not_banned_ai(self):
         self.assertEqual(policy("Users who spam the tracker with AI output will be banned."), "None found")
 
@@ -57,7 +64,8 @@ class Comments(unittest.TestCase):
             self.assertFalse(rules.CLAIM_RX.search(t), t)
 
     def test_more_ways_to_claim(self):
-        for t in ("Would a PR that validates the flag be welcome?", "I've prepared the changes on my branch", "I have a working fix", "I'd like to pick this up.", "Root cause confirmed and fix prepared", "I'm interested in investigating this issue", "Opened **PR #40137**", "I\u2019m looking at this now"):
+        for t in ("Would a PR that validates the flag be welcome?", "I've prepared the changes on my branch", "I have a working fix", "I'd like to pick this up.", "Root cause confirmed and fix prepared", "I'm interested in investigating this issue", "Opened **PR #40137**", "I\u2019m looking at this now",
+                  "Would you welcome a first PR that collapses the repeats?", "I will investigate and fix this issue."):
             self.assertTrue(rules.CLAIM_RX.search(t), t)
 
     def test_maintainer_hands_it_to_someone(self):
@@ -75,6 +83,7 @@ class Comments(unittest.TestCase):
         for t in ("Horizontal scaling is not on our roadmap", "This is P4, nice to have", "I'd defer this until the new panel ships"):
             self.assertTrue(rules.SOFT_NO_RX.search(t), t)
         self.assertFalse(rules.SOFT_NO_RX.search("Confirmed, thanks for the report"))
+        self.assertFalse(rules.SOFT_NO_RX.search("This turns a \"nice to have\" into a priority"))
 
     def test_language_of_the_fix(self):
         self.assertEqual(rules.fix_language("panicked at query-builder/src/model_ext.rs:120 and lib.rs, see index.ts"), "Rust")
@@ -201,6 +210,14 @@ class AgentBots(unittest.TestCase):
             self.assertTrue(rules.AGENT_BOT_RX.search(n), n)
         for n in ("homarr-crowdin", "patchback", "acme-release-bot", "renovate", "mintlify"):
             self.assertFalse(rules.AGENT_BOT_RX.search(n), n)
+
+
+class ClaBots(unittest.TestCase):
+    def test_names_seen_on_github(self):
+        for who in ("infisical-cla-app", "acme-cla-bot", "CLAassistant", "cla-bot", "google-cla", "salesforce-cla"):
+            self.assertTrue(rules.CLA_BOT.search(who), who)
+        for who in ("clarence", "declan-app", "clang-bot", "nicla"):
+            self.assertFalse(rules.CLA_BOT.search(who), who)
 
 
 if __name__ == "__main__":

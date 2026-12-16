@@ -293,6 +293,10 @@ def land_thread(v, f):
         v.pos.append("Triage automation invites a PR, posted as @%s (%s)" % (f.welcome["by"], ago(f.welcome["days_ago"])))
     elif any(WELCOME_LABEL.search(x) for x in f.labels):  # no points: these PRs don't get merged more often than others
         v.pos.append("Labelled %s" % ", ".join("'%s'" % x for x in f.labels if WELCOME_LABEL.search(x))[:80])
+    if f.mentioned and not v.skip:
+        v.neg.append("@%s pointed to a PR that GitHub doesn't list on the issue: %s. Check whether it's still open" % (next(iter(f.mentioned.values())), ", ".join(f.mentioned)))
+        v.claim_first.append("PR in a comment")
+        v.land -= 15
     if f.claims and not v.skip:
         v.land -= 12 if min(cl["days_ago"] for cl in f.claims) <= 90 else 4
         if len(f.claimers) >= 3:
@@ -473,6 +477,8 @@ def nearest_deadline(programs, prog_names):
 def first_step(claim_first):
     if "decision" in claim_first:
         return "Ask the maintainer which approach they want before coding"
+    if "PR in a comment" in claim_first:
+        return "Open the PR linked in the thread: if it's still alive, pick another issue"
     if "stale PR" in claim_first:
         return "Ask on the stale PR/issue whether it's abandoned before starting"
     return "Post the claim draft and wait for a maintainer reply" if claim_first else "Reproduce it locally, then post the claim draft with your plan"

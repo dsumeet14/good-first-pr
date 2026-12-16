@@ -88,6 +88,17 @@ class Offline(unittest.TestCase):
         self.assertIn("Without the fix, the new test fails", draft)
         self.assertIn("the repo allows 2 open at once", draft)
 
+    def test_a_question_to_the_claimer_is_asked_once(self):
+        run, doc, _ = self.vet()
+        claim = {"claim_reasons": ["stale claim"], "claims": [{"by": "eager", "days_ago": 60, "insider": False}]}
+        for ask, opener in (("Is it still wanted?", "Hi @eager, are you still working on this?"), ("@eager, can I take the rest?", "Hi! I'd be glad to pick this up.")):
+            doc["ranked"][0].update(claim, ask=ask)
+            with open(os.path.join(run, "vetted.json"), "w", encoding="utf-8") as f:
+                json.dump(doc, f)
+            run_script("draft_claims.py", "--run", run)
+            with open(os.path.join(run, "claims", "acme-app-7.md"), encoding="utf-8") as f:
+                self.assertIn(opener, f.read())
+
     def test_warned_when_the_repo_limit_is_reached(self):
         _, doc, printed = self.vet(my_prs=2)
         self.assertIn("Your PRs waiting", doc["ranked"][0]["labels"])

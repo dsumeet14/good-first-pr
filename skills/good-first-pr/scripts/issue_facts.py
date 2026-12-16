@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 from core import INSIDER, days_ago
 from rules import (
-    BLOCK_RX, BUG_LABEL, BUG_TITLE, CLAIM_RX, CONFIRM_RX, DOCS_RX, FIXED_RX, GOAHEAD_RX, HANDOFF_RX, NO_ASSIGN_RX, OFFER_RX, REPRO_RX, SOFT_NO_RX,
+    BLOCK_RX, BUG_LABEL, BUG_TITLE, CLAIM_RX, CONFIRM_RX, DOCS_RX, FIXED_RX, GOAHEAD_RX, HANDOFF_RX, NO_ASSIGN_RX, OFFER_RX, REPRO_RX, SENT_PR_RX, SOFT_NO_RX,
     WELCOME_RX, is_auto_text, is_bot, sentence_around, strip_template_noise)
 
 
@@ -48,6 +48,21 @@ def linked_prs(node, full):
 def has_branch(who, body):
     """A link to a branch, commit or comparison in the commenter's own fork: the fix is already being written."""
     return bool(who) and bool(re.search(r"(?i)github\.com/(%s/[\w.-]+/(tree|commit|compare)/\S|[\w.-]+/[\w.-]+/compare/\S*\b%s:)" % (re.escape(who), re.escape(who)), body))
+
+
+def mentioned_prs(comments, full, linked):
+    """PRs that only a comment points to, {"acme/cli#388": who said it}. GitHub shows a PR on the issue only when the PR names the issue."""
+    known, out = {p["number"] for p in linked if p["same_repo"]}, {}
+    for x in comments:
+        body = strip_template_noise(x.get("body"))
+        if is_bot(x.get("author")) or not SENT_PR_RX.search(body):
+            continue
+        refs = re.findall(r"(?i)github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)", body)
+        refs += [(full, n) for n in re.findall(r"(?i)\b(?:pr|pull request)\b[^.\n]{0,40}(?<![\w/])#(\d+)", body)]
+        for repo, n in refs:
+            if repo.lower() != full.lower() or int(n) not in known:
+                out.setdefault("%s#%s" % (repo, n), login(x))
+    return out
 
 
 def find_claims(comments, reporter, insider_issue, outsiders):
@@ -161,4 +176,5 @@ def read_issue(c, node, full):
         welcome=welcome, no_assign=any(NO_ASSIGN_RX.search(x.get("body") or "") for x in insiders_spoke),
         claims=claims, claimers={cl["by"] for cl in claims}, driver=find_driver(comments), offered=offered,
         confirmed=insider_issue or any(CONFIRM_RX.search(x.get("body") or "") and not is_auto_text(x.get("body")) for x in insiders_spoke),
-        pushback=find_pushback(insiders_spoke, welcome), fixed=find_fixed(comments))
+        pushback=find_pushback(insiders_spoke, welcome), fixed=find_fixed(comments),
+        mentioned=mentioned_prs(comments, full, linked_prs(node, full)))

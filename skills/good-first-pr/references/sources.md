@@ -13,18 +13,18 @@ What each `discover` source does, what it typically yields, and what goes wrong.
 
 ### `labels`: issue search by label in the user's languages
 `is:issue is:open no:assignee -linked:pr archived:false language:<L> label:"good first issue","help wanted" updated:>=<60d>` (one query per language; comma-separated labels mean OR)
-- Yield: lots of results (730 in the test run), **mostly tiny repos**: tutorial projects, bounty farms, personal repos. The star floor in `vet` removes most of them.
+- Yield: lots of results (730 in a run on 15 December 2026), **mostly tiny repos**: tutorial projects, bounty farms, personal repos. The star floor in `vet` removes most of them.
 - Use it for breadth. Don't trust its ranking.
 - Pitfall: `language:` is the repo's main language, so docs issues in a TypeScript repo show up as TypeScript.
 
 ### `repos`: repo-first search, then labelled issues per repo
 First the user's frameworks as GitHub topics (`topic:fastapi stars:>=<floor> good-first-issues:>=1 pushed:>=<30d>`; set `topics` in `profile.json` or the first 8 keywords are used), then per language: `good-first-issues:>=3` by stars, a 500–8,000★ band by recent activity, and `help-wanted-issues:>=3`. Then it lists the repo's labels, picks the beginner/help-wanted ones (`good first issue`, `help wanted`, `contributions welcome`, `up-for-grabs`, `easy`…) plus the `bug` label, and lists those issues through the core API. Beginner labels are picked over within hours in popular repos, so confirmed bugs are often the better find for anyone past their first PR.
-- Yield: fewer, much better candidates from active, popular repos (371 candidates from 60 repos in the test run). Topic searches give the best fit.
+- Yield: fewer, much better candidates from active, popular repos (371 candidates from 60 repos in the same run). Topic searches give the best fit.
 - Pitfall: famous repos (next.js, node) show up here, and their beginner issues are raced. The vetting step catches this (`Hot repo`).
 
 ### `deps`: libraries the user already depends on
 Resolves `profile.dependencies` to GitHub repos (npm registry `…/<pkg>/latest` → `repository.url`; PyPI JSON → `project_urls`; Go module paths; crates.io), then lists labelled issues. If a repo has no beginner labels it falls back to its `bug` label.
-- Yield: in the test run all 16 dependencies resolved (e.g. `@prisma/client` → `prisma/orm`, `uvicorn` → `Kludex/uvicorn`), giving 46 candidates. Several big libraries (FastAPI, Pydantic, NestJS) had no open labelled issues: FastAPI uses Discussions for most reports.
+- Yield: in the same run all 16 dependencies resolved (e.g. `@prisma/client` → `prisma/orm`, `uvicorn` → `Kludex/uvicorn`), giving 46 candidates. Several big libraries (FastAPI, Pydantic, NestJS) had no open labelled issues: FastAPI uses Discussions for most reports.
 - Best resume story: "fixed a bug in a library I use in production".
 - Pitfall: monorepo packages resolve to the monorepo, and some packages point at a docs site instead of GitHub (left unresolved).
 

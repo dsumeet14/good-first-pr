@@ -58,6 +58,21 @@ class SomeoneIsOnIt(unittest.TestCase):
         self.assertIn("Claimed by @eager", self.skip(comment("eager", 5, "See https://github.com/acme/app/compare/main...eager:fix-form")))
         self.assertEqual("", self.skip(comment("eager", 5, "The cause is in https://github.com/acme/app/tree/main/src/form.py")))
 
+    def test_a_pr_only_a_comment_points_to(self):
+        for body, ref in (("Opened a PR for this: https://github.com/acme/cli/pull/388", "acme/cli#388"),
+                          ("There is already an open PR addressing this issue: #758", "acme/app#758"),
+                          ("Related upstream work already exists in https://github.com/widgets/image/pull/379.", "widgets/image#379")):
+            r = score(issue(comments={"nodes": [comment("eager", 92, body)]}))
+            self.assertIn(ref, r["risks"])
+            self.assertIn("Claim first", r["labels"])
+        for body in ("Looks like https://github.com/acme/cli/pull/388 caused it", "Broken since #12"):
+            self.assertNotIn("pointed to a PR", score(issue(comments={"nodes": [comment("eager", 92, body)]}))["risks"])
+
+    def test_a_quoted_claim_is_somebody_elses(self):
+        quote = "> I'd like to work on this\n\nThat was a month ago."
+        self.assertEqual("", self.skip(comment("eager", 2, quote)))
+        self.assertIn("Claimed by @eager", self.skip(comment("eager", 2, "> It crashes\n\nI'd like to work on this")))
+
     def test_offers_without_the_word_pr_next_to_them(self):
         self.assertIn("Claimed by @eager", self.skip(comment("eager", 1, "Still planning a PR? If not, I'm happy to open one based on your branch.")))
         self.assertIn("Claimed by @eager", self.skip(comment("eager", 1, "Would you welcome a few small contributions here?")))

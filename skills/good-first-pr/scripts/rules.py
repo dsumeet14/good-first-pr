@@ -8,7 +8,8 @@ import re
 
 AI_TERM = re.compile(r"(?i)\b(ai|a\.i\.|llms?|large language models?|chat ?gpt|copilot|claude|gpt-?\d?|gemini|cursor|"
                      r"generative|gen ?ai|machine[- ]generated|ai[- ](generated|assisted|written|tools?|agents?)|"
-                     r"coding (agents?|assistants?)|vibe[- ]cod\w*)\b")
+                     r"coding (agents?|assistants?)|vibe[- ]cod\w*|(use|using|drive|driving|run|running) (an? |any |your )?agents?)\b")
+AGENT = re.compile(r"(?i)\bagents?\b")  # in a file that is about AI, "agents" needs no explanation
 AI_BAN = re.compile(r"(?i)(\b(not|never) (be )?(accepted|allowed|permitted|welcome|merged)|\bdo(es)? not (accept|allow|permit)\b|\bdon'?t (accept|allow|permit)\b|"
                     r"\bwon'?t (be )?(accept|merg)\w*|\bwill (be )?(closed|rejected)|\bprohibit\w*|\bforbid\w*|\bbann?ed\b|\brefuse|"
                     r"\bmust not (use|be|contain|include)|\bno (ai|llm)[- ](generated|written|assisted)|\bnot (use|using) (ai|llms?)|"
@@ -80,19 +81,21 @@ WIN_RX = re.compile(r"(?i)(windows (is )?(not|isn'?t) (officially )?supported|no
 CLAIM_RX = re.compile(r"(?im)(^\s*/(assign|take|claim)\b|\b(can|could|may) i (please )?(work on|take|pick up|tackle|try|grab|handle|fix|attempt|be assigned|have)\b|"
                       r"\bi('d| would) (like|love|be happy|be glad|want) to (work on|take|tackle|pick|fix|handle|contribute|attempt|try|help|investigate|implement|claim)\b|"
                       r"\bi('m| am) interested in (working|investigating|contributing|taking|picking|fixing|implementing|tackling)\b|\bfix (is )?(prepared|ready)\b|\b(the|my) fix branch\b|\bopened \W*(pr|pull request) \W*#\d|"
-                      r"\bi('ll| will| can) (take|work on|pick up|fix|handle|tackle|attempt) (this|it|that)\b|\bassign (this |it )?(issue )?(to )?me\b|"
+                      r"\bi('ll| will| can) (investigate and fix|take|work on|pick up|fix|handle|tackle|attempt) (this|it|that)\b|\bassign (this |it )?(issue )?(to )?me\b|"
                       r"\bplease assign\b|\bi('m| am) (currently |now |already )?(working on|looking into|taking|on) (this|it|a fix|a pr)\b|\bi('ll| will) start (working|work) on\b|"
                       r"\bworking on (a )?(fix|pr|patch)\b|\bi('ve| have) (opened|submitted|raised|created|sent|made) (a |the )?(pr|pull request)\b|"
                       r"\bwould (a|an|this|such a|my) .{0,60}\bbe (welcome|accepted|ok|okay|useful)\b|\bclaiming (this|it|via|for)\b|"
                       r"\bi('ve| have) (already )?(a|the) (\w+ )?(fix|patch|branch|implementation|prototype|solution)\b|\bi('ve| have) (already )?(prepared|got|written|implemented|pushed|built|put together) (a |the |my |some )?.{0,25}(changes?|fix|patch|branch|implementation|prototype)\b|"
                       r"\bi('ll| will) open (a|the|my) (pr|pull request)\b|\bi('m| am|’m) (currently |now )?looking (at|into) (this|it|the)\b|\bhappy to (take|pick|work on|tackle)\b|"
                       r"\bbefore (opening|submitting|raising) (a |an |the |my )?(upstream )?(pr|pull request)\b|\b(on|in) my fork\b|"
-                      r"\bwould you (welcome|accept|take|be open to) (a |an |any |some |a few |a couple of )?(small |focused )?(prs?|pull requests?|contributions?|patch(es)?|fix(es)?)\b|"
+                      r"\bwould you (welcome|accept|take|be open to) (a |an |any |some |a few |a couple of |my )?((small|focused|first) )*(prs?|pull requests?|contributions?|patch(es)?|fix(es)?)\b|"
                       r"\b(happy|glad|willing|able) to (open|submit|send|raise) (one|it)\b|"
                       r"\bis (that|this) the (right )?approach\b|\b(does|would) (this|that|my) (plan|approach) (sound|look|work|make sense)\b|"
                       r"\b(pr|pull request|fix) (is )?(incoming|on the way|coming soon)\b|\bi('d| would) like to be assigned\b)")
 NO_ASSIGN_RX = re.compile(r"(?i)(no need to ask|don'?t need to ask|we don'?t (usually )?assign|we do not assign|just (open|submit|send) (a )?(pr|pull request)|"
                           r"first (pr|pull request) (wins|gets merged)|no need to be assigned)")
+SENT_PR_RX = re.compile(r"(?i)(\b(opened|raised|submitted|created|made|sent|filed|put up|here'?s|here is) (a|an|the|my|this)? ?(\w+ )?(pr|pull request|fix|patch)\b|"
+                        r"\balready (an?|one) (open |existing )?(pr|pull request)\b|\b(work|pr|pull request|fix) already exists\b)")
 # said by a maintainer as the last word: solved, but nobody closed the issue
 FIXED_RX = re.compile(r"(?i)(\b(we|i)('ve| have) (now |just |already )?fixed (this|it)\b|\b(this|it) (is|has been|was|should be) (now |already )?fixed (in|by|with|on|as of)\b|"
                       r"\bthe fix (is|will be|was|has been) (now |already )?(in|included|released|shipped|merged|available|live)\b|\bfixed in \[?v?\d+\.\d)")
@@ -105,7 +108,7 @@ GOAHEAD_RX = re.compile(r"(?i)(\bgo (right )?(for it|ahead)\b|\bassigned (it )?t
 HANDOFF_RX = re.compile(r"(?i)(\bassign(ed|ing)\b|\b(any|an) (update|progress|news)\b|\bstill (working|planning|interested)\b|\bhow('s| is) (it|this) going\b|\bare you (still )?(working|planning)\b)")
 CONFIRM_RX = re.compile(r"(?i)(\b(can|i|we) (also )?(confirm|reproduce)\w*|\breproduced\b|\bgood (catch|idea|point|find)\b|\b(is|looks like|definitely) (indeed )?(a |an )?(valid |real )?bug\b|"
                         r"\bmakes sense\b|\bsounds good\b|\bwe should (fix|add|support|handle|change)\b|\b(you'?re|you are) right\b|\bwould be (a )?(great|nice|good|useful) (to have|addition|improvement)?)")
-SOFT_NO_RX = re.compile(r"(?i)(\bnot (currently |really )?on (our|the) (immediate |current )?roadmap\b|\b(nice[- ]to[- ]have|low[- ]priority|p[45])\b|\bnot (needed|a priority|planned) (right )?(now|at the moment|yet)\b|"
+SOFT_NO_RX = re.compile(r"(?i)(?<!turns a )(?<!turns a [\"'“])(\bnot (currently |really )?on (our|the) (immediate |current )?roadmap\b|\b(nice[- ]to[- ]have|low[- ]priority|p[45])\b|\bnot (needed|a priority|planned) (right )?(now|at the moment|yet)\b|"
                         r"\bdefer(red|ring)?\b|\bbacklog(ged|ging)\b|\b(wait|hold off|postpone)\b.{0,30}\b(until|for|on)\b|\bcurrently focused on\b|\bno (immediate |current )?plans? to\b)")
 EXT_LANG = {"rs": "Rust", "hs": "Haskell", "go": "Go", "java": "Java", "kt": "Kotlin", "swift": "Swift", "cpp": "C++", "cc": "C++", "cs": "C#", "rb": "Ruby",
             "php": "PHP", "scala": "Scala", "ex": "Elixir", "zig": "Zig", "dart": "Dart", "ts": "TypeScript", "tsx": "TypeScript", "mts": "TypeScript",
@@ -164,7 +167,7 @@ AUTO_TEXT_RX = re.compile(r"(?i)(generated (automatically|by (ai|an? (ai|llm|bot
 # accounts that open fix PRs on fresh issues by themselves, i.e. the ones that beat a human to it
 AGENT_BOT_RX = re.compile(r"(?i)(copilot|swe-agent|devin|sweep|jules|openhands|codegen|cursor|claude|codex|factory-droid|seer|autofix|amazon-q|"
                           r"gemini-code|ellipsis|tembo|blocksorg|charlie|-agent$|^agent-)")
-CLA_BOT = re.compile(r"(?i)^(cla[-_]?(bot|assistant|checker|check)|claassistant|cla-checker-service|easycla|linux-foundation-easycla|"
+CLA_BOT = re.compile(r"(?i)[-_]cla[-_](app|bot|check|checker|assistant)$|^(cla[-_]?(bot|assistant|checker|check)|claassistant|cla-checker-service|easycla|linux-foundation-easycla|"
                      r"google-cla|googlebot|salesforce-cla|microsoft-cla|cla_assistant|cncf-cla|k8s-ci-robot)")
 NOT_AI_SUBJECT = re.compile(r"(?i)(\b(users?|accounts?|people|members?|individuals?) (who|that) .{0,120}\b(will be|are|get) (banned|blocked)|whether or not)")
 MERGED_ELSEWHERE_RX = re.compile(r"(?i)(gerrit review .{0,80}has been merged|has been (merged|landed|applied|cherry-picked) (in|into|as|via|on)\b|"
@@ -206,7 +209,7 @@ def classify_ai_policy(docs, repo=""):
         sents = sentences(text)
         for i, s in enumerate(sents):
             probe = own_rx.sub(" ", s) if own_rx else s
-            if len(s) > 700 or not AI_TERM.search(probe) or NOT_AI_SUBJECT.search(s):
+            if len(s) > 700 or not (AI_TERM.search(probe) or (src.startswith("ai_policy") and AGENT.search(probe))) or NOT_AI_SUBJECT.search(s):
                 continue
             if s.startswith("#") or len(s) < 30:  # a heading on its own is poor evidence: quote what follows too
                 s = " ".join([s] + sents[i + 1:i + 3])[:400]
@@ -240,7 +243,7 @@ def classify_ai_policy(docs, repo=""):
 
 def strip_template_noise(text):
     text = re.sub(r"<!--.*?-->", " ", text or "", flags=re.S)
-    return "\n".join(l for l in text.splitlines() if "[ ]" not in l)
+    return "\n".join(l for l in text.splitlines() if "[ ]" not in l and not l.startswith(">"))  # ">": quoted, so somebody else said it
 
 
 def is_bot(author):
